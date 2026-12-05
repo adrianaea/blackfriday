@@ -145,8 +145,10 @@ function setup() {
   };
   mallImage.src = "assets/mallmap.png";
   for (const p of posters) {
-    posterArt.set(p.id, loadImage(p.asset));
-  }
+  const img = new Image();
+  img.src = p.asset;
+  posterArt.set(p.id, img);
+}
   canvas = createCanvas(mapWidth(), mapHeight());
   canvas.parent(mapHost);
   canvas.elt.setAttribute(
@@ -321,7 +323,6 @@ function updateGame() {
     if (s.poster !== null && s.remaining > 0) {
       s.remaining -= elapsed;
       if (s.remaining <= 0) {
-        s.poster = s.originalPoster;
         s.remaining = 0;
       }
     }
@@ -846,8 +847,8 @@ function drawMap() {
     textSize(constrain(width * 0.018, 8, 13));
     text(`STORE ${String(i + 1).padStart(2, "0")}`, b.x + b.w / 2, b.y + b.h / 2);
     const art = p && posterArt.get(p.id);
-    if (art?.canvas && art.width > 0 && art.height > 0) {
-      const ratio = art.width / art.height;
+if (art && art.complete && art.naturalWidth > 0) {
+  const ratio = art.naturalWidth / art.naturalHeight;
       const ph = Math.min(100, b.h * 0.78);
       const pw = Math.min(68, b.w * 0.66, ph * ratio);
       const door = storeDoor(i);
@@ -866,7 +867,7 @@ function drawMap() {
       strokeWeight(1);
       rect(posterX - 4, posterY - 4, pw + 8, ph + 8, 2);
       drawingContext.restore();
-      image(art, posterX, posterY, pw, ph);
+      drawingContext.drawImage(art, posterX, posterY, pw, ph);
       noStroke();
       fill("#f7df82");
       rect(posterX + pw * 0.34, posterY - 6, pw * 0.32, 9, 2);
