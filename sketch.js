@@ -1,126 +1,916 @@
-// Black Friday: a small culture-jamming mall management game.
+// Black Friday: a culture-jamming game about hijacking retail ads.
 const posters = [
-  { id: 1, name: 'Bargain Bin', deal: '2% OFF', traffic: 5, cost: 5, duration: 90, asset: 'assets/poster2.png', color: '#ff6b6b' },
-  { id: 2, name: 'Buy 6, Get 1', deal: 'SALE', traffic: 7, cost: 35, duration: 65, asset: 'assets/poster1.png', color: '#63d5f0' },
-  { id: 4, name: 'Buy One, Get One', deal: 'BOGO FREE', traffic: 15, cost: 65, duration: 45, asset: 'assets/poster4.png', color: '#5cff64' },
-  { id: 8, name: 'Everything Must Go', deal: '90% OFF', traffic: 25, cost: 100, duration: 28, asset: 'assets/poster8.png', color: '#ff4059' }
+  {
+    id: 1,
+    name: "Bargain Bin",
+    deal: "2% OFF",
+    discount: 0.02,
+    basket: 100,
+    items: 1,
+    traffic: 5,
+    duration: 90,
+    asset: "assets/poster1.png",
+    color: "#ff6b6b",
+  },
+  {
+    id: 2,
+    name: "Buy 6, Get 1",
+    deal: "BUY 6 GET 1",
+    discount: 1 / 7,
+    basket: 700,
+    items: 7,
+    traffic: 7,
+    duration: 65,
+    asset: "assets/poster4.png",
+    color: "#63d5f0",
+  },
+  {
+    id: 4,
+    name: "Buy One, Get One",
+    deal: "BOGO FREE",
+    discount: 0.5,
+    basket: 100,
+    items: 2,
+    traffic: 15,
+    duration: 45,
+    asset: "assets/poster2.png",
+    color: "#5cff64",
+  },
+  {
+    id: 8,
+    name: "Everything Must Go",
+    deal: "90% OFF",
+    discount: 0.9,
+    basket: 100,
+    items: 1,
+    traffic: 25,
+    duration: 28,
+    asset: "assets/poster8.png",
+    color: "#ff4059",
+  },
+  {
+    id: "weak",
+    name: "Mall's Original Ad",
+    deal: "2% OFF",
+    discount: 0.02,
+    basket: 100,
+    items: 1,
+    traffic: 1.5,
+    duration: Infinity,
+    asset: "assets/poster1.png",
+    color: "#a4a4a4",
+    available: false,
+  },
 ];
 
 // Store rectangles follow the supplied mall map, as fractions of its dimensions.
 const storeAreas = [
-  [0.087,0.059,0.112,0.130], [0.207,0.059,0.202,0.130], [0.418,0.059,0.113,0.130], [0.538,0.059,0.154,0.130], [0.701,0.059,0.213,0.130],
-  [0.074,0.280,0.170,0.133], [0.074,0.418,0.170,0.096], [0.074,0.519,0.170,0.069], [0.074,0.593,0.170,0.125],
-  [0.388,0.301,0.117,0.147], [0.388,0.550,0.117,0.147], [0.626,0.314,0.298,0.370],
-  [0.087,0.811,0.213,0.130], [0.309,0.811,0.153,0.130], [0.471,0.811,0.112,0.130], [0.591,0.811,0.202,0.130], [0.802,0.811,0.112,0.130]
+  [0.087, 0.059, 0.112, 0.13],
+  [0.207, 0.059, 0.202, 0.13],
+  [0.418, 0.059, 0.113, 0.13],
+  [0.538, 0.059, 0.154, 0.13],
+  [0.701, 0.059, 0.213, 0.13],
+  [0.074, 0.28, 0.17, 0.133],
+  [0.074, 0.418, 0.17, 0.096],
+  [0.074, 0.519, 0.17, 0.069],
+  [0.074, 0.593, 0.17, 0.125],
+  [0.388, 0.301, 0.117, 0.147],
+  [0.388, 0.55, 0.117, 0.147],
+  [0.626, 0.314, 0.298, 0.37],
+  [0.087, 0.811, 0.213, 0.13],
+  [0.309, 0.811, 0.153, 0.13],
+  [0.471, 0.811, 0.112, 0.13],
+  [0.591, 0.811, 0.202, 0.13],
+  [0.802, 0.811, 0.112, 0.13],
 ];
-const stores = storeAreas.map((area, i) => ({ name: `STORE ${String(i + 1).padStart(2,'0')}`, area, poster: null, remaining: 0 }));
+const stores = storeAreas.map((area, i) => ({
+  name: `STORE ${String(i + 1).padStart(2, "0")}`,
+  area,
+  poster: null,
+  originalPoster: null,
+  remaining: 0,
+}));
 const shiftLength = 300;
-const visitorGoal = 300;
-let gameState = 'start', timeLeft = shiftLength, visitors = 0, exitedVisitors = 0, profit = 0, cash = 220, grossRevenue = 0, posterSpend = 0, lastTick = 0;
-let shoppers = [], mallImage, canvas, mapHost, sidebar, overlay, app, draggedPoster = null, spawnRemainder = 0;
-let minuteReport = [], dealSpend = {};
-let timerEl, crowdEl, profitEl, visitorsEl, cashEl, progressEl, messageEl;
+const visitorGoal = 300,
+  savingsGoal = 12000;
+let gameState = "start",
+  timeLeft = shiftLength,
+  visitors = 0,
+  exitedVisitors = 0,
+  regularPurchases = 0,
+  itemsBought = 0,
+  profit = 0,
+  grossRevenue = 0,
+  inventoryCost = 0,
+  shopperSavings = 0,
+  lastTick = 0;
+let shoppers = [],
+  mallImage,
+  canvas,
+  mapHost,
+  sidebar,
+  overlay,
+  app,
+  draggedPoster = null,
+  spawnRemainder = 0;
+let security = null,
+  securityStatus,
+  securityMessageTime = 0,
+  postersRemoved = 0;
+const posterArt = new Map();
+let minuteReport = [],
+  dealPurchases = {},
+  dealSavings = {},
+  dealItems = {};
+let timerEl,
+  crowdEl,
+  itemsEl,
+  savedTotalEl,
+  visitorsEl,
+  savingsEl,
+  progressEl,
+  savingsProgressEl,
+  messageEl,
+  finishButton;
 
 function setup() {
   buildInterface();
   mallImage = new Image();
-  mallImage.onload = () => { document.querySelector('.map-error').hidden = true; };
-  mallImage.onerror = () => { const e = document.querySelector('.map-error'); e.hidden = false; };
-  mallImage.src = 'assets/mallmap.png';
+  mallImage.onload = () => {
+    document.querySelector(".map-error").hidden = true;
+  };
+  mallImage.onerror = () => {
+    const e = document.querySelector(".map-error");
+    e.hidden = false;
+  };
+  mallImage.src = "assets/mallmap.png";
+  for (const p of posters) {
+    posterArt.set(p.id, loadImage(p.asset));
+  }
   canvas = createCanvas(mapWidth(), mapHeight());
   canvas.parent(mapHost);
-  canvas.elt.setAttribute('aria-label', 'Mall map. Drag a deal poster onto a store to place it.');
-  canvas.elt.addEventListener('dragover', e => { if (gameState === 'playing') e.preventDefault(); });
-  canvas.elt.addEventListener('drop', handleCanvasDrop);
+  canvas.elt.setAttribute(
+    "aria-label",
+    "Mall map. Drag a deal poster onto a store to place it.",
+  );
+  canvas.elt.addEventListener("dragover", (e) => {
+    if (gameState === "playing") e.preventDefault();
+  });
+  canvas.elt.addEventListener("drop", handleCanvasDrop);
   pixelDensity(1);
-  renderPosters(); updateStats(); showStartScreen();
+  renderPosters();
+  updateStats();
+  showStartScreen();
 }
 
 function buildInterface() {
-  const style = document.createElement('style');
-  style.textContent = `
-    *{box-sizing:border-box} body{margin:0;background:#777;font-family:Arial,sans-serif;color:#111;min-height:100vh}
-    .app{width:min(98vw,1800px);height:min(96vh,1200px);margin:2vh auto;background:#000;padding:14px;display:grid;grid-template-rows:64px 1fr;gap:10px;overflow:hidden}
-    .topbar{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;color:#fff;gap:12px;padding:0 18px}
-    .topstat{font-size:clamp(18px,2.8vw,40px);font-weight:800;display:flex;align-items:baseline;gap:12px}.topstat span{font-size:.72em;font-weight:500;color:#d6d1ff}
-    .topstat:nth-child(2){justify-content:center}.topstat:nth-child(3){justify-content:center}
-    .bodygrid{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:10px;position:relative}
-    .map-wrap{min-width:0;min-height:0;background:#fff;display:flex;justify-content:center;align-items:center;position:relative;overflow:hidden}
-    .map-host{max-height:100%;max-width:100%;display:flex;justify-content:center;align-items:center}.map-host canvas{display:block;max-width:100%;max-height:100%;object-fit:contain}
-    .map-error{position:absolute;left:12px;top:12px;padding:8px;background:#fff;color:#900;font-size:12px}
-    .sidebar{background:#fff;padding:10px;display:flex;flex-direction:column;gap:9px;overflow:auto;transition:width .2s}.sidebar.closed{display:none}
-    .side-head{display:flex;justify-content:space-between;align-items:center;gap:6px}.side-head h2{font-size:17px;margin:0}.toggle{border:0;background:#171717;color:#fff;padding:9px 12px;font-weight:bold;cursor:pointer}
-    .poster-box{border:2px solid #ddd;background:#f8f8f8;padding:8px;cursor:grab;user-select:none;display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:center;min-height:116px}.poster-box:hover{border-color:#5c61ff}.poster-box:active{cursor:grabbing}.poster-box img{width:64px;height:96px;object-fit:cover;background:#eee}.poster-title{font-size:13px;font-weight:bold}.poster-deal{font-size:13px;color:#a10d23;font-weight:800;margin:4px 0}.poster-meta{font-size:11px;color:#444;line-height:1.5}.help{font-size:11px;color:#555;line-height:1.4;margin:0}
-    .progress{position:absolute;left:14px;bottom:14px;z-index:2;background:#000;color:#fff;padding:8px 12px;font-size:13px;border:1px solid #fff}.progress b{color:#fff18b}.progress-track{height:6px;background:#555;margin-top:6px;width:210px}.progress-fill{height:100%;width:0;background:#d552ff}
-    .overlay{position:fixed;inset:0;z-index:10;background:#000d;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}.overlay[hidden]{display:none}.dialog{max-width:590px;width:100%;background:#fff;padding:32px;border:8px solid #d454ff;box-shadow:10px 10px #ffeb70}.dialog.report-dialog{max-width:900px}.dialog h2{font-size:32px;margin:12px 0}.dialog p,.dialog li{line-height:1.55}.dialog ul{padding-left:22px}.start-button{background:#111;color:white;border:0;padding:14px 22px;font-weight:bold;cursor:pointer;margin-top:10px}.report-chart{width:100%;height:auto;display:block;background:#fff9e7;border:1px solid #ddd;margin:14px 0}.report-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.report-card{background:#f0edff;padding:10px;font-size:13px}.report-card b{display:block;font-size:19px;margin-top:4px}.spend-rows{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}.spend-rows span{background:#eee;padding:6px 8px}
-    @media(max-width:760px){.app{width:100vw;height:100vh;margin:0;padding:7px;grid-template-rows:52px 1fr}.bodygrid{grid-template-columns:1fr}.sidebar{position:absolute;z-index:4;right:0;top:0;bottom:0;width:min(260px,78vw);box-shadow:-5px 0 18px #0006}.sidebar.closed{display:none}.topbar{padding:0 4px;gap:4px}.topstat{display:block;font-size:17px;text-align:center}.topstat span{display:block;font-size:12px}.side-head{position:sticky;top:-10px;background:#fff;padding:4px 0}.progress{left:6px;bottom:6px}.progress-track{width:150px}}
-  `;
-  document.head.appendChild(style);
-  app = document.createElement('main'); app.className='app';
+  app = document.createElement("main");
+  app.className = "app";
   app.innerHTML = `<header class="topbar">
-    <div class="topstat">TIMER <span class="timer">5:00</span></div><div class="topstat">CROWD <span class="crowd">0</span></div><div class="topstat">PROFIT/LOSS <span class="profit">$0</span></div>
+    <div class="topstat first-stat"><button class="finish-button" type="button" disabled>FINISH GAME</button><span class="timer">5:00</span></div><div class="topstat metric-stat"><span class="metric-label">AMOUNT SAVED</span><span class="metric-value saved-total">$0</span></div><div class="topstat metric-stat"><span class="metric-label">ITEMS BOUGHT</span><span class="metric-value items-bought">0</span></div>
     <button class="toggle open-toggle" type="button">DEALS</button></header>
-    <div class="bodygrid"><div class="map-wrap"><div class="map-host"></div><p class="map-error" hidden>Map image could not be loaded (assets/mallmap.png).</p>
-      <div class="progress">VISITORS <b class="visitor-count">0 / 300</b><div class="progress-track"><div class="progress-fill"></div></div><small class="cash-label">Cash: $220</small></div></div>
-      <aside class="sidebar"><div class="side-head"><h2>AVAILABLE DEALS</h2><button class="toggle close-toggle" type="button">CLOSE</button></div><p class="help">Drag a poster onto a store. Bigger discounts pull a larger crowd, cost more, and expire sooner.</p><div class="poster-list"></div></aside>
+    <div class="bodygrid"><div class="map-wrap"><div class="map-host"></div><p class="map-error" hidden>Map image could not be loaded (assets/mallmap.png).</p><div class="security-status" role="status">SECURITY PATROL</div>
+      <div class="progress"><div>IN MALL <b class="crowd">0</b> · VISITORS <b class="visitor-count">0 / 300</b></div><div class="progress-track"><div class="progress-fill"></div></div><div class="savings-label">SHOPPER SAVINGS GOAL <b class="savings-count">$0 / $12,000</b></div><div class="progress-track"><div class="savings-fill"></div></div></div></div>
+      <aside class="sidebar"><div class="side-head"><h2>HIJACK THE ADS</h2><button class="toggle close-toggle" type="button">CLOSE</button></div><p class="help">Drag the poster artwork onto a store to replace its ad. Bigger deals bring more shoppers and help them take more home for less.</p><div class="poster-list"></div></aside>
     </div><div class="overlay" hidden><section class="dialog" role="dialog" aria-modal="true"></section></div>`;
   document.body.replaceChildren(app);
-  mapHost=app.querySelector('.map-host'); sidebar=app.querySelector('.sidebar'); overlay=app.querySelector('.overlay');
-  timerEl=app.querySelector('.timer'); crowdEl=app.querySelector('.crowd'); profitEl=app.querySelector('.profit'); visitorsEl=app.querySelector('.visitor-count'); cashEl=app.querySelector('.cash-label'); progressEl=app.querySelector('.progress-fill'); messageEl=app.querySelector('.map-error');
-  app.querySelector('.open-toggle').onclick=()=>{sidebar.classList.toggle('closed');};
-  app.querySelector('.close-toggle').onclick=()=>sidebar.classList.add('closed');
+  mapHost = app.querySelector(".map-host");
+  sidebar = app.querySelector(".sidebar");
+  overlay = app.querySelector(".overlay");
+  timerEl = app.querySelector(".timer");
+  crowdEl = app.querySelector(".crowd");
+  itemsEl = app.querySelector(".items-bought");
+  savedTotalEl = app.querySelector(".saved-total");
+  visitorsEl = app.querySelector(".visitor-count");
+  savingsEl = app.querySelector(".savings-count");
+  progressEl = app.querySelector(".progress-fill");
+  savingsProgressEl = app.querySelector(".savings-fill");
+  messageEl = app.querySelector(".map-error");
+  securityStatus = app.querySelector(".security-status");
+  finishButton = app.querySelector(".finish-button");
+  finishButton.onclick = finishGame;
+  app.querySelector(".open-toggle").onclick = () => {
+    sidebar.classList.toggle("closed");
+  };
+  app.querySelector(".close-toggle").onclick = () =>
+    sidebar.classList.add("closed");
 }
 
-function renderPosters(){
-  const list=app.querySelector('.poster-list'); list.replaceChildren();
-  for(const p of posters){const card=document.createElement('div');card.className='poster-box';card.draggable=true;card.dataset.posterId=p.id;
-    card.innerHTML=`<img src="${p.asset}" alt="${p.deal} poster"><div><div class="poster-title">${p.name}</div><div class="poster-deal">${p.deal}</div><div class="poster-meta">Placement: $${p.cost}<br>Lasts: ${p.duration}s<br>Brings: about ${p.traffic} shoppers</div></div>`;
-    card.addEventListener('dragstart',e=>{draggedPoster=p.id;e.dataTransfer.setData('text/plain',String(p.id));e.dataTransfer.effectAllowed='copy';});
-    card.addEventListener('dragend',()=>{draggedPoster=null;}); list.appendChild(card);
+function renderPosters() {
+  const list = app.querySelector(".poster-list");
+  list.replaceChildren();
+  for (const p of posters.filter((item) => item.available !== false)) {
+    const card = document.createElement("div");
+    card.className = "poster-box";
+    card.draggable = false;
+    card.dataset.posterId = p.id;
+    card.innerHTML = `<img src="${p.asset}" alt="${p.deal} poster"><div><div class="poster-title">${p.name}</div><div class="poster-deal">${p.deal}</div><div class="poster-meta">Saves shoppers: ${Math.round(p.discount * 100)}%<br>Lasts: ${p.duration}s<br>Appeal: ${p.traffic}/25</div></div>`;
+    const posterImage = card.querySelector("img");
+    posterImage.draggable = true;
+    posterImage.classList.add("poster-art-drag");
+    posterImage.addEventListener("dragstart", (e) => {
+      draggedPoster = p.id;
+      e.dataTransfer.setData("text/plain", String(p.id));
+      e.dataTransfer.effectAllowed = "copy";
+    });
+    posterImage.addEventListener("dragend", () => {
+      draggedPoster = null;
+    });
+    list.appendChild(card);
   }
 }
-function handleCanvasDrop(e){e.preventDefault();if(gameState!=='playing')return;const id=Number(e.dataTransfer.getData('text/plain'))||draggedPoster;if(!id)return;
-  const rect=canvas.elt.getBoundingClientRect();const x=(e.clientX-rect.left)*width/rect.width,y=(e.clientY-rect.top)*height/rect.height;
-  const i=stores.findIndex(s=>{const b=storeBounds(stores.indexOf(s));return x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;}); if(i>=0)applyPoster(i,id);
+function handleCanvasDrop(e) {
+  e.preventDefault();
+  if (gameState !== "playing") return;
+  const id = Number(e.dataTransfer.getData("text/plain")) || draggedPoster;
+  if (!id) return;
+  const rect = canvas.elt.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) * width) / rect.width,
+    y = ((e.clientY - rect.top) * height) / rect.height;
+  const i = stores.findIndex((s) => {
+    const b = storeBounds(stores.indexOf(s));
+    return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  });
+  if (i >= 0) applyPoster(i, id);
 }
-function applyPoster(index,id){const p=posters.find(x=>x.id===id);if(!p)return;if(cash<p.cost){messageEl.textContent=`Not enough cash for ${p.name} (need $${p.cost}).`;messageEl.hidden=false;setTimeout(()=>{messageEl.hidden=true;},1800);return;}
-  cash-=p.cost;posterSpend+=p.cost;dealSpend[id]=(dealSpend[id]||0)+p.cost;profit-=p.cost;stores[index].poster=id;stores[index].remaining=p.duration;updateStats();
+function applyPoster(index, id) {
+  const p = posters.find((x) => x.id === id);
+  if (!p) return;
+  stores[index].poster = id;
+  stores[index].remaining = p.duration;
+  updateStats();
 }
-function showStartScreen(){gameState='start';overlay.hidden=false;const d=overlay.firstElementChild;d.innerHTML=`<div class="eyebrow">BLACK FRIDAY · MALL MANAGER</div><h2 id="dialog-title">How much is a crowd worth?</h2><p>You manage promotions at a mall on the biggest shopping day of the year. Fill the walkways, but try to keep the discounts from eating your profits.</p><ul><li>Drag deal posters from the Deals sidebar onto stores. Open the sidebar with the DEALS button.</li><li>Deals cost cash to place. Stronger deals attract more shoppers, but cost more and expire faster.</li><li>Shoppers generate sales while deals are active. Watch your crowd, cash, profit/loss, and visitor goal.</li><li>Reach <b>${visitorGoal} total visitors</b> and finish in profit within five minutes to win.</li></ul><p><b>Controls:</b> Mouse drag and drop. Posters and stores are original game graphics.</p><button class="start-button">START THE SHIFT</button>`;d.querySelector('button').onclick=startGame;}
-function startGame(){stores.forEach(s=>{s.poster=null;s.remaining=0;});shoppers=[];timeLeft=shiftLength;visitors=0;exitedVisitors=0;profit=0;cash=220;grossRevenue=0;posterSpend=0;spawnRemainder=0;minuteReport=[];dealSpend=Object.fromEntries(posters.map(p=>[p.id,0]));minuteReportAt(0);gameState='playing';lastTick=performance.now();overlay.hidden=true;updateStats();}
-function finishGame(){gameState='finished';minuteReportAt(0);overlay.hidden=false;const won=visitors>=visitorGoal&&profit>0;const d=overlay.firstElementChild;d.classList.add('report-dialog');d.innerHTML=`<div class="eyebrow">SHIFT COMPLETE · BUSINESS REPORT</div><h2>${won?'The mall is packed—and in the black.':'The mall has closed.'}</h2><p>${Math.floor(visitors)} visitors · ${profit<0?'Loss':'Profit'}: <b>${money(profit)}</b></p>${buildReportChart()}<div class="report-grid"><div class="report-card">Sales revenue<b>${money(grossRevenue)}</b></div><div class="report-card">Poster spend<b>${money(posterSpend)}</b></div><div class="report-card">Net profit / loss<b>${money(profit)}</b></div></div><p><b>Poster spend by deal:</b></p><div class="spend-rows">${posters.map(p=>`<span>${p.name}: ${money(dealSpend[p.id]||0)}</span>`).join('')}</div><p>${won?'You reached the visitor goal and finished profitably.':'The goal was 300 visitors and positive profit. Use the report to tune your deal mix.'}</p><button class="start-button">PLAY AGAIN</button>`;d.querySelector('button').onclick=()=>{d.classList.remove('report-dialog');startGame();};}
-function updateGame(){if(gameState!=='playing')return;const now=performance.now();let elapsed=Math.min((now-lastTick)/1000,timeLeft);lastTick=now;
-  const oldMinute=Math.floor((shiftLength-timeLeft)/60);timeLeft-=elapsed;const currentMinute=Math.floor((shiftLength-timeLeft)/60);for(let m=oldMinute+1;m<=currentMinute;m++)minuteReportAt(m);
-  for(const s of stores)if(s.poster!==null){s.remaining-=elapsed;if(s.remaining<=0){s.poster=null;s.remaining=0;}}
-  updateShoppers(elapsed);spawnVisitors(elapsed);if(timeLeft<=0){timeLeft=0;minuteReportAt(5);finishGame();}updateStats();}
-function updateStats(){timerEl.textContent=`${Math.floor(timeLeft/60)}:${String(Math.ceil(timeLeft%60)).padStart(2,'0')}`;crowdEl.textContent=shoppers.length;profitEl.textContent=`${profit<0?'-':''}$${Math.abs(Math.floor(profit))}`;profitEl.style.color=profit>=0?'#fff18b':'#ff7a7a';visitorsEl.textContent=`${Math.floor(visitors)} / ${visitorGoal}`;cashEl.textContent=`Cash: $${Math.floor(cash)}`;progressEl.style.width=`${Math.min(100,visitors/visitorGoal*100)}%`;}
+function showStartScreen() {
+  gameState = "start";
+  overlay.hidden = false;
+  const d = overlay.firstElementChild;
+  d.innerHTML = `<div class="eyebrow">BLACK FRIDAY · AD HIJACKER</div><h2 id="dialog-title">Too good to be true?</h2><p>You're an ordinary shopper who has had enough of disappointing sales. Take over the mall's ads and give shoppers the deals they deserve.</p><ul><li>Each shift starts with a random mix: most stores have no deal, and two or three have a weak 2% sale. Replace an ad by dragging its poster artwork onto a storefront.</li><li>Stores without hijacked ads still get occasional customers buying small items. Strong promotions attract much bigger crowds.</li><li>Keep an eye on the amount shoppers save and the number of items they buy. Buy-one-get-one deals add two items; Buy 6, Get 1 adds seven.</li><li>Security moves faster than shoppers. It targets your strongest hijacked deal, warns you at the store, then restores that store's original ad. You can hijack it again.</li><li>Bring in <b>${visitorGoal} shoppers</b> and help them save <b>${money(savingsGoal)}</b> before the five-minute Black Friday rush ends.</li></ul><p><b>Controls:</b> Drag a poster image onto a store. Help shoppers take home more for less.</p><button class="start-button">START THE HIJACK</button>`;
+  d.querySelector("button").onclick = startGame;
+}
+function startGame() {
+  stores.forEach((s) => {
+    s.poster = null;
+    s.originalPoster = null;
+    s.remaining = 0;
+  });
+  const weakStoreIndexes = stores.map((_, i) => i);
+  const weakStoreCount = floor(random(2, 4));
+  for (let i = 0; i < weakStoreCount; i++) {
+    const selected = floor(random(weakStoreIndexes.length));
+    const store = stores[weakStoreIndexes.splice(selected, 1)[0]];
+    store.originalPoster = "weak";
+    store.poster = "weak";
+  }
+  shoppers = [];
+  timeLeft = shiftLength;
+  visitors = 0;
+  exitedVisitors = 0;
+  regularPurchases = 0;
+  itemsBought = 0;
+  profit = 0;
+  grossRevenue = 0;
+  inventoryCost = 0;
+  shopperSavings = 0;
+  spawnRemainder = 0;
+  postersRemoved = 0;
+  minuteReport = [];
+  dealPurchases = Object.fromEntries(posters.map((p) => [p.id, 0]));
+  dealSavings = Object.fromEntries(posters.map((p) => [p.id, 0]));
+  dealItems = Object.fromEntries(posters.map((p) => [p.id, 0]));
+  securityMessageTime = 0;
+  securityStatus.textContent = "SECURITY PATROL";
+  minuteReportAt(0);
+  gameState = "playing";
+  finishButton.disabled = false;
+  security = createSecurity();
+  lastTick = performance.now();
+  overlay.hidden = true;
+  updateStats();
+}
+function finishGame() {
+  if (gameState !== "playing") return;
+  gameState = "finished";
+  finishButton.disabled = true;
+  const reportMinute = Math.min(5, Math.ceil((shiftLength - timeLeft) / 60));
+  minuteReportAt(reportMinute, true);
+  overlay.hidden = false;
+  const won = visitors >= visitorGoal && shopperSavings >= savingsGoal;
+  const d = overlay.firstElementChild;
+  d.classList.add("report-dialog");
+  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${won ? "The shoppers won. The mall had a day." : "The mall has closed."}</h2><p>${Math.floor(visitors)} shoppers attracted · ${itemsBought.toLocaleString("en-US")} items bought · ${money(shopperSavings)} saved · ${postersRemoved} ads reset by security</p>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak || 0} items · ${money(dealSavings.weak || 0)} saved</span>${posters.filter((p) => p.available !== false).map((p) => `<span>${p.name}: ${dealItems[p.id] || 0} items · ${money(dealSavings[p.id] || 0)} saved</span>`).join("")}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? "You met both goals." : "Goal: 300 shoppers and $12,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
+  d.querySelector("button").onclick = () => {
+    d.classList.remove("report-dialog");
+    startGame();
+  };
+}
+function updateGame() {
+  if (gameState !== "playing") return;
+  const now = performance.now();
+  let elapsed = Math.min((now - lastTick) / 1000, timeLeft);
+  lastTick = now;
+  const oldMinute = Math.floor((shiftLength - timeLeft) / 60);
+  timeLeft -= elapsed;
+  const currentMinute = Math.floor((shiftLength - timeLeft) / 60);
+  for (let m = oldMinute + 1; m <= currentMinute; m++) minuteReportAt(m);
+  for (const s of stores)
+    if (s.poster !== null && s.remaining > 0) {
+      s.remaining -= elapsed;
+      if (s.remaining <= 0) {
+        s.poster = s.originalPoster;
+        s.remaining = 0;
+      }
+    }
+  updateShoppers(elapsed);
+  spawnVisitors(elapsed);
+  updateSecurity(elapsed);
+  if (timeLeft <= 0) {
+    timeLeft = 0;
+    minuteReportAt(5);
+    finishGame();
+  }
+  updateStats();
+}
+function updateStats() {
+  timerEl.textContent = `${Math.floor(timeLeft / 60)}:${String(Math.ceil(timeLeft % 60)).padStart(2, "0")}`;
+  crowdEl.textContent = shoppers.length;
+  itemsEl.textContent = itemsBought.toLocaleString("en-US");
+  savedTotalEl.textContent = money(shopperSavings);
+  visitorsEl.textContent = `${Math.floor(visitors)} / ${visitorGoal}`;
+  savingsEl.textContent = `${money(shopperSavings)} / ${money(savingsGoal)}`;
+  progressEl.style.width = `${Math.min(100, (visitors / visitorGoal) * 100)}%`;
+  savingsProgressEl.style.width = `${Math.min(100, (shopperSavings / savingsGoal) * 100)}%`;
+}
 
-// Four mall entrances sit at the ends of the central walkways. Visitors route from an
-// entrance to a deal store, browse at its doorway, then walk back out through an exit.
-const exits=[{x:.1,y:.23},{x:.9,y:.23},{x:.1,y:.77},{x:.9,y:.77}];
-function spawnVisitors(dt){const active=stores.map((s,i)=>({s,i,p:posters.find(p=>p.id===s.poster)})).filter(x=>x.p);
-  // A small baseline trickle plus active deals determines entry flow.
-  const rate=active.reduce((sum,x)=>sum+x.p.traffic/16,0);spawnRemainder+=rate*dt;
-  while(spawnRemainder>=1){spawnRemainder-=1;const choice=active.length?weightedDeal(active):null;if(!choice)continue;const ex=exits[floor(random(exits.length))],door=storeDoor(choice.i,ex);shoppers.push({x:ex.x,y:ex.y,exit:ex,store:choice.i,door,state:'toStore',dwell:random(5,9),speed:random(.095,.15),dealId:choice.p.id});visitors++;}
+// Shoppers enter at the mall perimeter, visit a store's one fixed doorway, and leave
+// through an exit. Routes are planned around the store footprints in the map.
+const exits = [
+  { x: 0.1, y: 0.23 },
+  { x: 0.9, y: 0.23 },
+  { x: 0.1, y: 0.77 },
+  { x: 0.9, y: 0.77 },
+];
+function spawnVisitors(dt) {
+  const options = stores.map((s, i) => ({ s, i, p: posters.find((p) => p.id === s.poster) }));
+  // Stores without a hijacked ad still draw a tiny trickle of regular shoppers.
+  // Each active deal adds a much larger stream on top of that baseline.
+  const rate = options.reduce((sum, x) => sum + (x.p?.traffic / 16 || 0) + 0.01, 0);
+  spawnRemainder += rate * dt;
+  while (spawnRemainder >= 1) {
+    spawnRemainder -= 1;
+    const choice = weightedStore(options);
+    const ex = exits[floor(random(exits.length))],
+      start = {
+        x: constrain(ex.x + random(-0.025, 0.025), 0.06, 0.94),
+        y: ex.y + random(-0.012, 0.012),
+      },
+      door = storeDoor(choice.i),
+      path = routeBetween(start, door);
+    shoppers.push({
+      x: start.x,
+      y: start.y,
+      exit: ex,
+      store: choice.i,
+      door,
+      path,
+      pathIndex: 0,
+      state: "toStore",
+      dwell: random(5, 9),
+      speed: random(0.095, 0.15),
+      phase: random(TWO_PI),
+      phaseRate: random(1.2, 2.4),
+      wander: random(0.018, 0.036),
+      dealId: choice.p?.id ?? null,
+    });
+    visitors++;
+  }
 }
-function weightedDeal(active){let total=active.reduce((n,x)=>n+x.p.traffic,0),pick=random(total);for(const item of active){pick-=item.p.traffic;if(pick<=0)return item;}return active[active.length-1];}
-function storeDoor(i,exit){const [x,y,w,h]=stores[i].area;const candidates=[{x:x+w/2,y:y+h+.012},{x:x+w/2,y:y-.012},{x:x-.012,y:y+h/2},{x:x+w+.012,y:y+h/2}];
-  // Use the door facing the shared mall concourse for each group of stores.
-  if(i<=4)return candidates[0];if(i>=12)return candidates[1];if(i>=5&&i<=8)return candidates[3];if(i===11)return candidates[2];if(i===9||i===10)return exit.x<.44?candidates[2]:candidates[3];return candidates[0];}
-function updateShoppers(dt){for(let i=shoppers.length-1;i>=0;i--){const s=shoppers[i];if(s.state==='browsing'){s.dwell-=dt;if(s.dwell<=0){const ex=exits.slice().sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0];s.exit=ex;s.state='leaving';}continue;}
-    const target=s.state==='toStore'?s.door:s.exit;const dx=(target.x-s.x),dy=(target.y-s.y)*width/height,d=Math.hypot(dx,dy);if(d<.008){s.x=target.x;s.y=target.y;if(s.state==='toStore'){s.state='browsing';const sale=random(3,8);grossRevenue+=sale;cash+=sale;profit+=sale;}else{shoppers.splice(i,1);exitedVisitors++;}continue;}
-    const step=Math.min(d,s.speed*dt);s.x+=(dx/d)*step;s.y+=(dy/d)*step*height/width;
-  }}
-function minuteReportAt(minute){if(minuteReport.some(x=>x.minute===minute))return;const prev=minuteReport[minuteReport.length-1]||{visitors:0,exited:0};minuteReport.push({minute,visitors:Math.floor(visitors),exited:exitedVisitors,newVisitors:Math.floor(visitors)-prev.visitors,newExits:exitedVisitors-prev.exited,profit:Math.round(profit),revenue:Math.round(grossRevenue),spend:Math.round(posterSpend)});}
-function money(n){return `${n<0?'−':''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;}
-function buildReportChart(){const rows=minuteReport.slice().sort((a,b)=>a.minute-b.minute);if(!rows.length)return '';const W=820,H=260,L=52,R=24,T=26,B=42,plotW=W-L-R,plotH=H-T-B,maxVisitors=Math.max(10,...rows.flatMap(r=>[r.newVisitors,r.newExits])),maxAbs=Math.max(10,...rows.map(r=>Math.abs(r.profit)));
-  const barW=plotW/5*.42;const bars=rows.map(r=>{const center=L+r.minute/5*plotW;const bh1=r.newVisitors/maxVisitors*plotH,bh2=r.newExits/maxVisitors*plotH;return `<rect x="${center-barW}" y="${T+plotH-bh1}" width="${barW}" height="${bh1}" fill="#c64cff" opacity=".85"><title>Minute ${r.minute}: ${r.newVisitors} arrivals</title></rect><rect x="${center}" y="${T+plotH-bh2}" width="${barW}" height="${bh2}" fill="#41b8c5" opacity=".85"><title>Minute ${r.minute}: ${r.newExits} departures</title></rect>`;}).join('');
-  const pts=rows.map(r=>`${L+r.minute/5*plotW},${T+plotH-(r.profit+maxAbs)/(2*maxAbs)*plotH}`).join(' ');const labels=Array.from({length:6},(_,m)=>`<text x="${L+m/5*plotW}" y="${H-13}" text-anchor="middle" font-size="12">${m}m</text>`).join('');
-  return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Visitors entering and leaving each minute shown as bars, with profit or loss over time as a line"><text x="${L}" y="17" font-size="13" font-weight="bold">MALL FOOT TRAFFIC BY MINUTE</text><line x1="${L}" y1="${T+plotH}" x2="${W-R}" y2="${T+plotH}" stroke="#555"/>${[0,.5,1].map(v=>`<line x1="${L}" y1="${T+plotH-v*plotH}" x2="${W-R}" y2="${T+plotH-v*plotH}" stroke="#ddd"/>`).join('')}${bars}<polyline points="${pts}" fill="none" stroke="#ff4e5f" stroke-width="4" stroke-linejoin="round"/>${rows.map(r=>`<circle cx="${L+r.minute/5*plotW}" cy="${T+plotH-(r.profit+maxAbs)/(2*maxAbs)*plotH}" r="4" fill="#ff4e5f"><title>Minute ${r.minute}: ${money(r.profit)} profit/loss</title></circle>`).join('')}${labels}<text x="${W-R-230}" y="17" fill="#c64cff" font-size="12">■ arrivals</text><text x="${W-R-160}" y="17" fill="#168b99" font-size="12">■ departures</text><text x="${W-R-70}" y="17" fill="#ff4e5f" font-size="12">━ P/L</text></svg>`;}
-function mapWidth(){return Math.max(220,Math.min(1100,mapHost.clientWidth||800));}function mapHeight(){return Math.floor(mapWidth()*1200/1864);}
-function draw(){if(gameState==='playing')updateGame();background('#fff');drawMap();moveShoppers();}
-function drawMap(){if(mallImage?.complete&&mallImage.naturalWidth)drawingContext.drawImage(mallImage,0,0,width,height);for(let i=0;i<stores.length;i++){const b=storeBounds(i),s=stores[i],p=posters.find(p=>p.id===s.poster);noFill();stroke(p?p.color:'#ffffff');strokeWeight(p?4:1);rect(b.x+2,b.y+2,b.w-4,b.h-4);noStroke();fill(0,170);rect(b.x+b.w/2-31,b.y+b.h/2-13,62,26,3);fill('#fff');textAlign(CENTER,CENTER);textStyle(BOLD);textSize(constrain(width*.018,8,13));text(p?`${p.deal} ${Math.ceil(s.remaining)}s`:`STORE ${String(i+1).padStart(2,'0')}`,b.x+b.w/2,b.y+b.h/2);}
-  textStyle(BOLD);textSize(constrain(width*.014,7,10));textAlign(CENTER,CENTER);for(const e of exits){fill('#1d252d');noStroke();rect(e.x*width-19,e.y*height-8,38,16,3);fill('#fff');text('EXIT',e.x*width,e.y*height);}}
-function storeBounds(i){const [x,y,w,h]=stores[i].area;return{x:x*width,y:y*height,w:w*width,h:h*height};}
-function moveShoppers(){for(const s of shoppers){noStroke();fill(s.state==='browsing'?'#ff3655':'#26354b');circle(s.x*width,s.y*height,constrain(width*.009,5,10));if(s.state==='browsing'){fill('#fff');circle(s.x*width,s.y*height,constrain(width*.0035,2,4));}}}
-function windowResized(){if(!mapHost)return;resizeCanvas(mapWidth(),mapHeight());}
+function weightedStore(options) {
+  const weight = (x) => (x.p?.traffic / 16 || 0) + 0.01;
+  let pick = random(options.reduce((sum, x) => sum + weight(x), 0));
+  for (const item of options) {
+    pick -= weight(item);
+    if (pick <= 0) return item;
+  }
+  return options[options.length - 1];
+}
+function storeDoor(i) {
+  const [x, y, w, h] = stores[i].area;
+  const doors = [
+    { x: x + w / 2, y: y + h + 0.012 },
+    { x: x + w / 2, y: y - 0.012 },
+    { x: x - 0.012, y: y + h / 2 },
+    { x: x + w + 0.012, y: y + h / 2 },
+  ];
+  if (i <= 4) return doors[0];
+  if (i >= 12) return doors[1];
+  if (i >= 5 && i <= 8) return doors[3];
+  return doors[2];
+}
+
+const nav = { x0: 0.04, y0: 0.18, step: 0.01, cols: 91, rows: 65 };
+function walkablePoint(x, y) {
+  if (x < 0.055 || x > 0.945 || y < 0.19 || y > 0.81) return false;
+  return !storeAreas.some(
+    ([sx, sy, sw, sh]) =>
+      x >= sx - 0.006 &&
+      x <= sx + sw + 0.006 &&
+      y >= sy - 0.006 &&
+      y <= sy + sh + 0.006,
+  );
+}
+function closestWalkable(point) {
+  let c = constrain(Math.round((point.x - nav.x0) / nav.step), 0, nav.cols - 1),
+    r = constrain(Math.round((point.y - nav.y0) / nav.step), 0, nav.rows - 1);
+  for (let radius = 0; radius < 12; radius++)
+    for (let dy = -radius; dy <= radius; dy++)
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (radius && Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+        const x = c + dx,
+          y = r + dy;
+        if (x < 0 || x >= nav.cols || y < 0 || y >= nav.rows) continue;
+        const px = nav.x0 + x * nav.step,
+          py = nav.y0 + y * nav.step;
+        if (walkablePoint(px, py)) return y * nav.cols + x;
+      }
+  return null;
+}
+function routeBetween(start, end) {
+  const from = closestWalkable(start),
+    to = closestWalkable(end);
+  if (from === null || to === null) return [end];
+  const total = nav.cols * nav.rows,
+    parent = new Int32Array(total),
+    visited = new Uint8Array(total),
+    queue = new Int32Array(total);
+  parent.fill(-1);
+  let head = 0,
+    tail = 0;
+  queue[tail++] = from;
+  visited[from] = 1;
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  while (head < tail && !visited[to]) {
+    const n = queue[head++],
+      x = n % nav.cols,
+      y = Math.floor(n / nav.cols);
+    for (const [dx, dy] of dirs) {
+      const cx = x + dx,
+        cy = y + dy;
+      if (cx < 0 || cx >= nav.cols || cy < 0 || cy >= nav.rows) continue;
+      const next = cy * nav.cols + cx;
+      if (
+        visited[next] ||
+        !walkablePoint(nav.x0 + cx * nav.step, nav.y0 + cy * nav.step)
+      )
+        continue;
+      visited[next] = 1;
+      parent[next] = n;
+      queue[tail++] = next;
+    }
+  }
+  if (!visited[to]) return [end];
+  const nodes = [];
+  for (let n = to; n !== from; n = parent[n]) nodes.push(n);
+  nodes.reverse();
+  const raw = nodes
+    .map((n) => ({
+      x: nav.x0 + (n % nav.cols) * nav.step,
+      y: nav.y0 + Math.floor(n / nav.cols) * nav.step,
+    }))
+    .concat([end]);
+  const smooth = [];
+  let anchor = start,
+    index = 0;
+  while (index < raw.length) {
+    let far = index;
+    for (let j = raw.length - 1; j >= index; j--) {
+      if (clearSegment(anchor, raw[j])) {
+        far = j;
+        break;
+      }
+    }
+    smooth.push(raw[far]);
+    anchor = raw[far];
+    index = far + 1;
+  }
+  return smooth;
+}
+function clearSegment(a, b) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.004));
+  for (let k = 1; k <= steps; k++) {
+    const t = k / steps;
+    if (!walkablePoint(a.x + dx * t, a.y + dy * t)) return false;
+  }
+  return true;
+}
+function updateShoppers(dt) {
+  for (let i = shoppers.length - 1; i >= 0; i--) {
+    const s = shoppers[i];
+    if (s.state === "browsing") {
+      s.dwell -= dt;
+      if (s.dwell <= 0) {
+        const ex = exits
+          .slice()
+          .sort(
+            (a, b) =>
+              Math.hypot(s.x - a.x, ((s.y - a.y) * height) / width) -
+              Math.hypot(s.x - b.x, ((s.y - b.y) * height) / width),
+          )[0];
+        s.exit = ex;
+        s.path = routeBetween({ x: s.x, y: s.y }, ex);
+        s.pathIndex = 0;
+        s.state = "leaving";
+      }
+      continue;
+    }
+    const target = s.path[s.pathIndex];
+    if (!target) {
+      if (s.state === "toStore") {
+        s.state = "browsing";
+        const p = posters.find((item) => item.id === s.dealId);
+        if (p) {
+          const saved = p.basket * p.discount,
+            paid = p.basket - saved,
+            cost = p.basket * 0.62;
+          itemsBought += p.items;
+          shopperSavings += saved;
+          grossRevenue += paid;
+          inventoryCost += cost;
+          profit += paid - cost;
+          dealPurchases[p.id]++;
+          dealSavings[p.id] += saved;
+          dealItems[p.id] += p.items;
+        } else {
+          const smallBasket = 12;
+          itemsBought++;
+          grossRevenue += smallBasket;
+          inventoryCost += smallBasket * 0.62;
+          profit += smallBasket * 0.38;
+          regularPurchases++;
+        }
+      } else {
+        shoppers.splice(i, 1);
+        exitedVisitors++;
+      }
+      continue;
+    }
+    const dx = target.x - s.x,
+      dy = ((target.y - s.y) * height) / width,
+      d = Math.hypot(dx, dy);
+    if (d < 0.005) {
+      s.x = target.x;
+      s.y = target.y;
+      s.pathIndex++;
+      continue;
+    }
+    const fx = dx / d,
+      fy = dy / d;
+    s.phase += dt * s.phaseRate;
+    let vx = fx * s.speed - fy * Math.sin(s.phase) * s.wander,
+      vy = fy * s.speed + fx * Math.sin(s.phase) * s.wander;
+    for (let j = 0; j < shoppers.length; j++) {
+      if (j === i) continue;
+      const o = shoppers[j],
+        rx = s.x - o.x,
+        ry = ((s.y - o.y) * height) / width,
+        r = Math.hypot(rx, ry);
+      if (r > 0 && r < 0.022) {
+        const force = ((0.022 - r) / 0.022) * 0.055;
+        vx += (rx / r) * force;
+        vy += (ry / r) * force;
+      }
+    }
+    const v = Math.hypot(vx, vy),
+      cap = s.speed * 1.25;
+    if (v > cap) {
+      vx = (vx / v) * cap;
+      vy = (vy / v) * cap;
+    }
+    const step = Math.min(s.speed * dt, d),
+      nx = s.x + (vx / v) * step,
+      ny = s.y + ((vy / v) * step * width) / height;
+    if (walkablePoint(nx, ny)) {
+      s.x = nx;
+      s.y = ny;
+    } else {
+      const fxn = s.x + fx * step,
+        fyn = s.y + (fy * step * width) / height;
+      if (walkablePoint(fxn, fyn)) {
+        s.x = fxn;
+        s.y = fyn;
+      } else s.pathIndex++;
+    }
+  }
+}
+function createSecurity() {
+  const start = { x: 0.5, y: 0.23 };
+  return {
+    x: start.x,
+    y: start.y,
+    path: routeBetween(start, exits[0]),
+    pathIndex: 0,
+    state: "patrol",
+    patrolIndex: 0,
+    targetStore: null,
+    wait: 0,
+    cooldown: 0,
+    speed: 0.25,
+  };
+}
+function setSecurityMessage(message, duration = 0) {
+  securityStatus.textContent = message;
+  securityMessageTime = duration;
+}
+function updateSecurity(dt) {
+  if (!security) return;
+  if (securityMessageTime > 0) {
+    securityMessageTime -= dt;
+    if (securityMessageTime <= 0) {
+      securityStatus.textContent =
+        security.state === "approach"
+          ? `SECURITY HEADING TO STORE ${String(security.targetStore + 1).padStart(2, "0")}`
+          : security.state === "watch"
+            ? `SECURITY AT STORE ${String(security.targetStore + 1).padStart(2, "0")}`
+            : "SECURITY PATROL";
+    }
+  }
+  security.cooldown = Math.max(0, security.cooldown - dt);
+  if (security.state === "watch") {
+    security.wait -= dt;
+    if (security.wait <= 0) {
+      const store = stores[security.targetStore];
+      if (store && store.poster !== store.originalPoster) {
+        store.poster = store.originalPoster;
+        store.remaining = 0;
+        postersRemoved++;
+        setSecurityMessage(
+          `ORIGINAL AD RESTORED · STORE ${String(security.targetStore + 1).padStart(2, "0")}`,
+          4,
+        );
+      } else setSecurityMessage("SECURITY PATROL", 2);
+      security.cooldown = 20;
+      const exit = exits
+        .slice()
+        .sort(
+          (a, b) =>
+            Math.hypot(
+              security.x - a.x,
+              ((security.y - a.y) * height) / width,
+            ) -
+            Math.hypot(security.x - b.x, ((security.y - b.y) * height) / width),
+        )[0];
+      security.path = routeBetween({ x: security.x, y: security.y }, exit);
+      security.pathIndex = 0;
+      security.state = "retreat";
+    }
+    return;
+  }
+  if (security.state === "patrol" && security.cooldown <= 0) {
+    const active = stores
+      .map((s, i) => ({ s, i, p: posters.find((p) => p.id === s.poster) }))
+      .filter((x) => x.p && x.s.poster !== x.s.originalPoster && x.p.available !== false)
+      .sort((a, b) => b.p.traffic - a.p.traffic);
+    if (active.length) {
+      const target = active[0];
+      security.targetStore = target.i;
+      security.path = routeBetween(
+        { x: security.x, y: security.y },
+        storeDoor(target.i),
+      );
+      security.pathIndex = 0;
+      security.state = "approach";
+      setSecurityMessage(
+        `SECURITY HEADING TO STORE ${String(target.i + 1).padStart(2, "0")}`,
+      );
+    }
+  }
+  const arrived = moveSecurityAlongPath(security, dt);
+  if (!arrived) return;
+  if (security.state === "approach") {
+    security.state = "watch";
+    security.wait = 2.8;
+    setSecurityMessage(
+      `SECURITY AT STORE ${String(security.targetStore + 1).padStart(2, "0")} · 3`,
+      3,
+    );
+  } else if (security.state === "retreat") {
+    security.state = "patrol";
+    security.targetStore = null;
+    security.patrolIndex = (security.patrolIndex + 1) % exits.length;
+    security.path = routeBetween(
+      { x: security.x, y: security.y },
+      exits[security.patrolIndex],
+    );
+    security.pathIndex = 0;
+  } else if (security.state === "patrol") {
+    security.patrolIndex = (security.patrolIndex + 1) % exits.length;
+    security.path = routeBetween(
+      { x: security.x, y: security.y },
+      exits[security.patrolIndex],
+    );
+    security.pathIndex = 0;
+  }
+}
+function moveSecurityAlongPath(actor, dt) {
+  const target = actor.path[actor.pathIndex];
+  if (!target) return true;
+  const dx = target.x - actor.x,
+    dy = ((target.y - actor.y) * height) / width,
+    d = Math.hypot(dx, dy);
+  if (d < 0.005) {
+    actor.x = target.x;
+    actor.y = target.y;
+    actor.pathIndex++;
+    return actor.pathIndex >= actor.path.length;
+  }
+  const step = Math.min(actor.speed * dt, d);
+  actor.x += (dx / d) * step;
+  actor.y += ((dy / d) * step * width) / height;
+  return false;
+}
+function minuteReportAt(minute, force = false) {
+  const existing = minuteReport.findIndex((x) => x.minute === minute);
+  if (existing >= 0 && !force) return;
+  const prev =
+    existing > 0
+      ? minuteReport[existing - 1]
+      : minuteReport[0]?.minute === 0 && minute !== 0
+        ? minuteReport[0]
+        : { visitors: 0, exited: 0 };
+  const row = {
+    minute,
+    visitors: Math.floor(visitors),
+    exited: exitedVisitors,
+    items: itemsBought,
+    newVisitors: Math.floor(visitors) - prev.visitors,
+    newExits: exitedVisitors - prev.exited,
+    profit: Math.round(profit),
+    revenue: Math.round(grossRevenue),
+    savings: Math.round(shopperSavings),
+  };
+  if (existing >= 0) minuteReport[existing] = row;
+  else minuteReport.push(row);
+  minuteReport.sort((a, b) => a.minute - b.minute);
+}
+function money(n) {
+  return `${n < 0 ? "−" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
+}
+function buildReportChart() {
+  const rows = minuteReport.slice().sort((a, b) => a.minute - b.minute);
+  if (!rows.length) return "";
+  const W = 820,
+    H = 260,
+    L = 52,
+    R = 24,
+    T = 26,
+    B = 42,
+    plotW = W - L - R,
+    plotH = H - T - B,
+    maxVisitors = Math.max(
+      10,
+      ...rows.flatMap((r) => [r.newVisitors, r.newExits]),
+    ),
+    maxSavings = Math.max(1, ...rows.map((r) => r.savings));
+  const barW = (plotW / 5) * 0.42;
+  const bars = rows
+    .map((r) => {
+      const center = L + (r.minute / 5) * plotW;
+      const bh1 = (r.newVisitors / maxVisitors) * plotH,
+        bh2 = (r.newExits / maxVisitors) * plotH;
+      return `<rect x="${center - barW}" y="${T + plotH - bh1}" width="${barW}" height="${bh1}" fill="#c64cff" opacity=".85"><title>Minute ${r.minute}: ${r.newVisitors} arrivals</title></rect><rect x="${center}" y="${T + plotH - bh2}" width="${barW}" height="${bh2}" fill="#41b8c5" opacity=".85"><title>Minute ${r.minute}: ${r.newExits} departures</title></rect>`;
+    })
+    .join("");
+  const pts = rows
+    .map(
+      (r) =>
+        `${L + (r.minute / 5) * plotW},${T + plotH - (r.savings / maxSavings) * plotH}`,
+    )
+    .join(" ");
+  const labels = Array.from(
+    { length: 6 },
+    (_, m) =>
+      `<text x="${L + (m / 5) * plotW}" y="${H - 13}" text-anchor="middle" font-size="12">${m}m</text>`,
+  ).join("");
+  return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Shopper arrivals and departures each minute, with total savings over time"><text x="${L}" y="17" font-size="13" font-weight="bold">SHOPPER ACTIVITY &amp; SAVINGS</text><line x1="${L}" y1="${T + plotH}" x2="${W - R}" y2="${T + plotH}" stroke="#555"/>${[0, 0.5, 1].map((v) => `<line x1="${L}" y1="${T + plotH - v * plotH}" x2="${W - R}" y2="${T + plotH - v * plotH}" stroke="#ddd"/>`).join("")}${bars}<polyline points="${pts}" fill="none" stroke="#36a981" stroke-width="4" stroke-linejoin="round"/>${rows.map((r) => `<circle cx="${L + (r.minute / 5) * plotW}" cy="${T + plotH - (r.savings / maxSavings) * plotH}" r="4" fill="#36a981"><title>Minute ${r.minute}: ${money(r.savings)} saved</title></circle>`).join("")}${labels}<text x="${W - R - 230}" y="17" fill="#c64cff" font-size="12">■ arrivals</text><text x="${W - R - 160}" y="17" fill="#168b99" font-size="12">■ departures</text><text x="${W - R - 70}" y="17" fill="#208663" font-size="12">━ saved</text></svg>`;
+}
+function mapWidth() {
+  const availableWidth = mapHost.clientWidth || 800;
+  const availableHeight = mapHost.clientHeight || 600;
+  return Math.max(
+    220,
+    Math.min(1400, availableWidth, (availableHeight * 1864) / 1200),
+  );
+}
+function mapHeight() {
+  return Math.floor((mapWidth() * 1200) / 1864);
+}
+function draw() {
+  if (gameState === "playing") updateGame();
+  background("#fff");
+  drawMap();
+  moveShoppers();
+  drawSecurity();
+}
+function drawMap() {
+  if (mallImage?.complete && mallImage.naturalWidth)
+    drawingContext.drawImage(mallImage, 0, 0, width, height);
+  for (let i = 0; i < stores.length; i++) {
+    const b = storeBounds(i),
+      s = stores[i],
+      p = posters.find((p) => p.id === s.poster);
+    noFill();
+    stroke(p ? p.color : "#ffffff");
+    strokeWeight(p ? 4 : 1);
+    rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
+    noStroke();
+    fill(0, 170);
+    rect(b.x + b.w / 2 - 31, b.y + b.h / 2 - 13, 62, 26, 3);
+    fill("#fff");
+    textAlign(CENTER, CENTER);
+    textStyle(BOLD);
+    textSize(constrain(width * 0.018, 8, 13));
+    text(`STORE ${String(i + 1).padStart(2, "0")}`, b.x + b.w / 2, b.y + b.h / 2);
+    const art = p && posterArt.get(p.id);
+    if (art?.canvas && art.width > 1 && art.height > 1) {
+      const ratio = art.width / art.height;
+      const ph = Math.min(78, b.h * 0.5);
+      const pw = Math.min(48, b.w * 0.4, ph * ratio);
+      const door = storeDoor(i);
+      const posterX =
+        constrain(door.x * width, b.x + pw / 2 + 3, b.x + b.w - pw / 2 - 3) - pw / 2;
+      const posterY =
+        constrain(door.y * height, b.y + ph / 2 + 3, b.y + b.h - ph / 2 - 3) - ph / 2;
+      fill("#fff");
+      stroke("#222");
+      strokeWeight(1);
+      rect(posterX - 2, posterY - 2, pw + 4, ph + 4);
+      image(art, posterX, posterY, pw, ph);
+      if (p.available !== false) {
+        noStroke();
+        fill("#111");
+        rect(posterX + pw - 30, posterY + ph - 14, 30, 14);
+        fill("#fff");
+        textSize(9);
+        text(`${Math.ceil(s.remaining)}s`, posterX + pw - 15, posterY + ph - 7);
+      }
+    }
+  }
+  textStyle(BOLD);
+  textSize(constrain(width * 0.014, 7, 10));
+  textAlign(CENTER, CENTER);
+  for (const e of exits) {
+    fill("#1d252d");
+    noStroke();
+    rect(e.x * width - 19, e.y * height - 8, 38, 16, 3);
+    fill("#fff");
+    text("EXIT", e.x * width, e.y * height);
+  }
+}
+function storeBounds(i) {
+  const [x, y, w, h] = stores[i].area;
+  return { x: x * width, y: y * height, w: w * width, h: h * height };
+}
+function moveShoppers() {
+  for (const s of shoppers) {
+    noStroke();
+    fill(s.state === "browsing" ? "#ff3655" : "#26354b");
+    circle(s.x * width, s.y * height, constrain(width * 0.009, 5, 10));
+    if (s.state === "browsing") {
+      fill("#fff");
+      circle(s.x * width, s.y * height, constrain(width * 0.0035, 2, 4));
+    }
+  }
+}
+function drawSecurity() {
+  if (!security) return;
+  const x = security.x * width,
+    y = security.y * height,
+    size = constrain(width * 0.018, 10, 17);
+  push();
+  translate(x, y);
+  noStroke();
+  fill("#171717");
+  ellipse(0, size * 0.2, size * 0.9, size * 0.65);
+  fill("#ed394b");
+  rect(-size * 0.31, -size * 0.4, size * 0.62, size * 0.48, 2);
+  fill("#f5c9a8");
+  circle(0, -size * 0.42, size * 0.38);
+  fill("#171717");
+  rect(-size * 0.24, -size * 0.57, size * 0.48, size * 0.1, 2);
+  pop();
+  fill("#171717");
+  textAlign(CENTER, CENTER);
+  textStyle(BOLD);
+  textSize(constrain(width * 0.009, 6, 9));
+  text("SECURITY", x, y + size * 0.8);
+}
+function windowResized() {
+  if (!mapHost) return;
+  resizeCanvas(mapWidth(), mapHeight());
+}
