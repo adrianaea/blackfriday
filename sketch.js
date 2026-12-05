@@ -202,18 +202,23 @@ function renderPosters() {
   for (const p of posters.filter((item) => item.available !== false)) {
     const card = document.createElement("div");
     card.className = "poster-box";
-    card.draggable = false;
+    // Let the whole deal card act as the handle, while showing only its poster
+    // artwork as the drag preview.
+    card.draggable = true;
     card.dataset.posterId = p.id;
     card.innerHTML = `<img src="${p.asset}" alt="${p.deal} poster"><div><div class="poster-title">${p.name}</div><div class="poster-deal">${p.deal}</div><div class="poster-meta">Saves shoppers: ${Math.round(p.discount * 100)}%<br>Lasts: ${p.duration}s<br>Appeal: ${p.traffic}/25</div></div>`;
     const posterImage = card.querySelector("img");
-    posterImage.draggable = true;
+    posterImage.draggable = false;
     posterImage.classList.add("poster-art-drag");
-    posterImage.addEventListener("dragstart", (e) => {
+    card.addEventListener("dragstart", (e) => {
       draggedPoster = p.id;
       e.dataTransfer.setData("text/plain", String(p.id));
       e.dataTransfer.effectAllowed = "copy";
+      if (posterImage.complete && posterImage.naturalWidth) {
+        e.dataTransfer.setDragImage(posterImage, posterImage.width / 2, posterImage.height / 2);
+      }
     });
-    posterImage.addEventListener("dragend", () => {
+    card.addEventListener("dragend", () => {
       draggedPoster = null;
     });
     list.appendChild(card);
@@ -244,7 +249,7 @@ function showStartScreen() {
   gameState = "start";
   overlay.hidden = false;
   const d = overlay.firstElementChild;
-  d.innerHTML = `<div class="eyebrow">BLACK FRIDAY · AD HIJACKER</div><h2 id="dialog-title">Too good to be true?</h2><p>You're an ordinary shopper who has had enough of disappointing sales. Take over the mall's ads and give shoppers the deals they deserve.</p><ul><li>Each shift starts with a random mix: most stores have no deal, and two or three have a weak 2% sale. Replace an ad by dragging its poster artwork onto a storefront.</li><li>Stores without hijacked ads still get occasional customers buying small items. Strong promotions attract much bigger crowds.</li><li>Keep an eye on the amount shoppers save and the number of items they buy. Buy-one-get-one deals add two items; Buy 6, Get 1 adds seven.</li><li>Security moves faster than shoppers. It targets your strongest hijacked deal, warns you at the store, then restores that store's original ad. You can hijack it again.</li><li>Bring in <b>${visitorGoal} shoppers</b> and help them save <b>${money(savingsGoal)}</b> before the five-minute Black Friday rush ends.</li></ul><p><b>Controls:</b> Drag a poster image onto a store. Help shoppers take home more for less.</p><button class="start-button">START THE HIJACK</button>`;
+  d.innerHTML = `<div class="eyebrow">BLACK FRIDAY · AD HIJACKER</div><h2 id="dialog-title">Too good to be true?</h2><p>You're an ordinary shopper who has had enough of disappointing sales. Take over the mall's ads and give shoppers the deals they deserve.</p><ul><li>Each shift starts with a random mix: most stores have no deal, and two or three have a weak 2% sale. Replace an ad by dragging a deal card onto a storefront; the poster artwork follows your cursor.</li><li>Stores without hijacked ads still get occasional customers buying small items. Strong promotions attract much bigger crowds.</li><li>Keep an eye on the amount shoppers save and the number of items they buy. Buy-one-get-one deals add two items; Buy 6, Get 1 adds seven.</li><li>Security moves faster than shoppers. It targets your strongest hijacked deal, warns you at the store, then restores that store's original ad. You can hijack it again.</li><li>Bring in <b>${visitorGoal} shoppers</b> and help them save <b>${money(savingsGoal)}</b> before the five-minute Black Friday rush ends.</li></ul><p><b>Controls:</b> Drag a deal card onto a store. Help shoppers take home more for less.</p><button class="start-button">START THE HIJACK</button>`;
   d.querySelector("button").onclick = startGame;
 }
 function startGame() {
@@ -300,7 +305,7 @@ function finishGame() {
   d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${won ? "The shoppers won. The mall had a day." : "The mall has closed."}</h2><p>${Math.floor(visitors)} shoppers attracted · ${itemsBought.toLocaleString("en-US")} items bought · ${money(shopperSavings)} saved · ${postersRemoved} ads reset by security</p>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak || 0} items · ${money(dealSavings.weak || 0)} saved</span>${posters.filter((p) => p.available !== false).map((p) => `<span>${p.name}: ${dealItems[p.id] || 0} items · ${money(dealSavings[p.id] || 0)} saved</span>`).join("")}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? "You met both goals." : "Goal: 300 shoppers and $12,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
   d.querySelector("button").onclick = () => {
     d.classList.remove("report-dialog");
-    startGame();
+    showStartScreen();
   };
 }
 function updateGame() {
@@ -620,7 +625,7 @@ function createSecurity() {
     targetStore: null,
     wait: 0,
     cooldown: 0,
-    speed: 0.25,
+    speed: 0.15,
   };
 }
 function setSecurityMessage(message, duration = 0) {
@@ -825,8 +830,12 @@ function drawMap() {
       s = stores[i],
       p = posters.find((p) => p.id === s.poster);
     noFill();
-    stroke(p ? p.color : "#ffffff");
-    strokeWeight(p ? 4 : 1);
+    if (p && p.id !== "weak") {
+      stroke(p.color);
+      strokeWeight(4);
+    } else {
+      noStroke();
+    }
     rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
     noStroke();
     fill(0, 170);
@@ -837,20 +846,32 @@ function drawMap() {
     textSize(constrain(width * 0.018, 8, 13));
     text(`STORE ${String(i + 1).padStart(2, "0")}`, b.x + b.w / 2, b.y + b.h / 2);
     const art = p && posterArt.get(p.id);
-    if (art?.canvas && art.width > 1 && art.height > 1) {
+    if (art?.canvas && art.width > 0 && art.height > 0) {
       const ratio = art.width / art.height;
-      const ph = Math.min(78, b.h * 0.5);
-      const pw = Math.min(48, b.w * 0.4, ph * ratio);
+      const ph = Math.min(100, b.h * 0.78);
+      const pw = Math.min(68, b.w * 0.66, ph * ratio);
       const door = storeDoor(i);
       const posterX =
         constrain(door.x * width, b.x + pw / 2 + 3, b.x + b.w - pw / 2 - 3) - pw / 2;
       const posterY =
         constrain(door.y * height, b.y + ph / 2 + 3, b.y + b.h - ph / 2 - 3) - ph / 2;
+      push();
+      drawingContext.save();
+      drawingContext.shadowColor = "rgba(0, 0, 0, 0.42)";
+      drawingContext.shadowBlur = 7;
+      drawingContext.shadowOffsetX = 3;
+      drawingContext.shadowOffsetY = 4;
       fill("#fff");
-      stroke("#222");
+      stroke("#e3dcae");
       strokeWeight(1);
-      rect(posterX - 2, posterY - 2, pw + 4, ph + 4);
+      rect(posterX - 4, posterY - 4, pw + 8, ph + 8, 2);
+      drawingContext.restore();
       image(art, posterX, posterY, pw, ph);
+      noStroke();
+      fill("#f7df82");
+      rect(posterX + pw * 0.34, posterY - 6, pw * 0.32, 9, 2);
+      fill("#ef655f");
+      circle(posterX + pw / 2, posterY + 2, 5);
       if (p.available !== false) {
         noStroke();
         fill("#111");
@@ -859,6 +880,7 @@ function drawMap() {
         textSize(9);
         text(`${Math.ceil(s.remaining)}s`, posterX + pw - 15, posterY + ph - 7);
       }
+      pop();
     }
   }
   textStyle(BOLD);

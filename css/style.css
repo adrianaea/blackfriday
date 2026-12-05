@@ -207,7 +207,7 @@ body {
     border: 2px solid #ddd;
     background: #f8f8f8;
     padding: 8px;
-    cursor: default;
+    cursor: grab;
     user-select: none;
     display: grid;
     grid-template-columns: 64px 1fr;
@@ -218,6 +218,11 @@ body {
 
 .poster-box:hover {
     border-color: #5c61ff;
+    transform: translateY(-1px);
+}
+
+.poster-box:active {
+    cursor: grabbing;
 }
 
 .poster-box img {
@@ -225,11 +230,11 @@ body {
     height: 96px;
     object-fit: cover;
     background: #eee;
-    cursor: grab;
+    cursor: inherit;
 }
 
 .poster-box img:active {
-    cursor: grabbing;
+    cursor: inherit;
 }
 
 .poster-title {
