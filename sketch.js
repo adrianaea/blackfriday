@@ -7,10 +7,10 @@ const posters = [
     discount: 0.02,
     basket: 100,
     items: 1,
-    traffic: 5,
+    traffic: 1,
     duration: 90,
-    asset: "assets/poster1.png",
-    color: "#ff6b6b",
+    asset: "assets/SALE_1.png",
+    color: "#560000",
   },
   {
     id: 2,
@@ -19,10 +19,22 @@ const posters = [
     discount: 1 / 7,
     basket: 700,
     items: 7,
-    traffic: 7,
+    traffic: 3,
     duration: 65,
-    asset: "assets/poster4.png",
-    color: "#63d5f0",
+    asset: "assets/SALE_2.png",
+    color: "#cb4e0a",
+  },
+  {
+    id: 3,
+    name: "3% Off Clearance",
+    deal: "3% Off Clearance",
+    discount: 0.03,
+    basket: 700,
+    items: 1,
+    traffic: 2,
+    duration: 65,
+    asset: "assets/SALE_3.png",
+    color: "#cbbe0a",
   },
   {
     id: 4,
@@ -32,12 +44,60 @@ const posters = [
     basket: 100,
     items: 2,
     traffic: 15,
-    duration: 45,
-    asset: "assets/poster2.png",
+    duration: 25,
+    asset: "assets/SALE_4.png",
     color: "#5cff64",
   },
   {
+    id: 5,
+    name: "20% Off Sale",
+    deal: "20% Off Sale",
+    discount: 0.2,
+    basket: 100,
+    items: 4,
+    traffic: 15,
+    duration: 25,
+    asset: "assets/SALE_5.png",
+    color: "#06b153",
+  },
+  {
+    id: 6,
+    name: "Members SALE",
+    deal: "50% Off",
+    discount: 0.5,
+    basket: 100,
+    items: 4,
+    traffic: 10,
+    duration: 35,
+    asset: "assets/SALE_6.png",
+    color: "#004d2a",
+  },
+  {
+    id: 7,
+    name: "Free Gift",
+    deal: "Free Gift With Purchase",
+    discount: 0.8,
+    basket: 100,
+    items: 2,
+    traffic: 15,
+    duration: 25,
+    asset: "assets/SALE_7.png",
+    color: "#5cf1ff",
+  },
+  {
     id: 8,
+    name: "Everything $5",
+    deal: "Everything $5",
+    discount: 5,
+    basket: 100,
+    items: 2,
+    traffic: 20,
+    duration: 15,
+    asset: "assets/SALE_8.png",
+    color: "#0097c1",
+  },
+  {
+    id: 9,
     name: "Everything Must Go",
     deal: "90% OFF",
     discount: 0.9,
@@ -45,8 +105,20 @@ const posters = [
     items: 1,
     traffic: 25,
     duration: 28,
-    asset: "assets/poster8.png",
-    color: "#ff4059",
+    asset: "assets/SALE_9.png",
+    color: "#00197f",
+  },
+  {
+    id: 10,
+    name: "Out of This World",
+    deal: "75% off",
+    discount: 0.75,
+    basket: 100,
+    items: 6,
+    traffic: 15,
+    duration: 45,
+    asset: "assets/SALE_10.png",
+    color: "#f45cff",
   },
   {
     id: "weak",
@@ -57,7 +129,7 @@ const posters = [
     items: 1,
     traffic: 1.5,
     duration: Infinity,
-    asset: "assets/poster1.png",
+    asset: "assets/SALE_1.png",
     color: "#a4a4a4",
     available: false,
   },
@@ -91,8 +163,8 @@ const stores = storeAreas.map((area, i) => ({
   remaining: 0,
 }));
 const shiftLength = 300;
-const visitorGoal = 300,
-  savingsGoal = 12000;
+const visitorGoal = 5000,
+  savingsGoal = 50000;
 let gameState = "start",
   timeLeft = shiftLength,
   visitors = 0,
@@ -118,6 +190,14 @@ let security = null,
   securityMessageTime = 0,
   postersRemoved = 0;
 const posterArt = new Map();
+let balanceEl,
+  balanceFillEl,
+  balanceMarkerEl,
+  balanceLabelEl,
+  incidentEl,
+  balanceScore = 0,
+  balanceEventCooldown = 0,
+  balanceMessageTime = 0;
 let minuteReport = [],
   dealPurchases = {},
   dealSavings = {},
@@ -172,8 +252,8 @@ function buildInterface() {
     <div class="topstat first-stat"><button class="finish-button" type="button" disabled>FINISH GAME</button><span class="timer">5:00</span></div><div class="topstat metric-stat"><span class="metric-label">AMOUNT SAVED</span><span class="metric-value saved-total">$0</span></div><div class="topstat metric-stat"><span class="metric-label">ITEMS BOUGHT</span><span class="metric-value items-bought">0</span></div>
     <button class="toggle open-toggle" type="button">DEALS</button></header>
     <div class="bodygrid"><div class="map-wrap"><div class="map-host"></div><p class="map-error" hidden>Map image could not be loaded (assets/mallmap.png).</p><div class="security-status" role="status">SECURITY PATROL</div>
-      <div class="progress"><div>IN MALL <b class="crowd">0</b> · VISITORS <b class="visitor-count">0 / 300</b></div><div class="progress-track"><div class="progress-fill"></div></div><div class="savings-label">SHOPPER SAVINGS GOAL <b class="savings-count">$0 / $12,000</b></div><div class="progress-track"><div class="savings-fill"></div></div></div></div>
-      <aside class="sidebar"><div class="side-head"><h2>HIJACK THE ADS</h2><button class="toggle close-toggle" type="button">CLOSE</button></div><p class="help">Drag the poster artwork onto a store to replace its ad. Bigger deals bring more shoppers and help them take more home for less.</p><div class="poster-list"></div></aside>
+      <div class="progress"><div>IN MALL <b class="crowd">0</b> · VISITORS <b class="visitor-count">0 / 300</b></div><div class="progress-track"><div class="progress-fill"></div></div><div class="bottom-meters"><div class="savings-meter"><div class="savings-label">SHOPPER SAVINGS GOAL <b class="savings-count">$0 / $12,000</b></div><div class="progress-track"><div class="savings-fill"></div></div></div><div class="balance-meter"><div class="balance-heading">KEEP THE PEACE <b class="balance-state">TOO QUIET</b></div><div class="balance-track" aria-label="Mall crowd balance from too quiet to chaos"><div class="balance-fill"></div><span class="balance-marker"></span></div><div class="balance-ends"><span>TOO QUIET</span><span>BALANCED</span><span>CHAOS</span></div></div></div></div><div class="incident-banner" role="status" aria-live="polite" hidden></div></div>
+      <aside class="sidebar"><div class="side-head"><h2>HIJACK THE ADS</h2><button class="toggle close-toggle" type="button">CLOSE</button></div><p class="help">Drag a deal card onto a store. Balance strong deals with crowd safety: too few offers leave the mall quiet, while too many can trigger chaos.</p><div class="poster-list"></div></aside>
     </div><div class="overlay" hidden><section class="dialog" role="dialog" aria-modal="true"></section></div>`;
   document.body.replaceChildren(app);
   mapHost = app.querySelector(".map-host");
@@ -187,6 +267,11 @@ function buildInterface() {
   savingsEl = app.querySelector(".savings-count");
   progressEl = app.querySelector(".progress-fill");
   savingsProgressEl = app.querySelector(".savings-fill");
+  balanceEl = app.querySelector(".balance-meter");
+  balanceFillEl = app.querySelector(".balance-fill");
+  balanceMarkerEl = app.querySelector(".balance-marker");
+  balanceLabelEl = app.querySelector(".balance-state");
+  incidentEl = app.querySelector(".incident-banner");
   messageEl = app.querySelector(".map-error");
   securityStatus = app.querySelector(".security-status");
   finishButton = app.querySelector(".finish-button");
@@ -285,6 +370,10 @@ function startGame() {
   dealSavings = Object.fromEntries(posters.map((p) => [p.id, 0]));
   dealItems = Object.fromEntries(posters.map((p) => [p.id, 0]));
   securityMessageTime = 0;
+  balanceScore = 0;
+  balanceEventCooldown = 7;
+  balanceMessageTime = 0;
+  incidentEl.hidden = true;
   securityStatus.textContent = "SECURITY PATROL";
   minuteReportAt(0);
   gameState = "playing";
@@ -323,12 +412,14 @@ function updateGame() {
     if (s.poster !== null && s.remaining > 0) {
       s.remaining -= elapsed;
       if (s.remaining <= 0) {
+        s.poster = s.originalPoster;
         s.remaining = 0;
       }
     }
   updateShoppers(elapsed);
   spawnVisitors(elapsed);
   updateSecurity(elapsed);
+  updateCrowdBalance(elapsed);
   if (timeLeft <= 0) {
     timeLeft = 0;
     minuteReportAt(5);
@@ -345,6 +436,50 @@ function updateStats() {
   savingsEl.textContent = `${money(shopperSavings)} / ${money(savingsGoal)}`;
   progressEl.style.width = `${Math.min(100, (visitors / visitorGoal) * 100)}%`;
   savingsProgressEl.style.width = `${Math.min(100, (shopperSavings / savingsGoal) * 100)}%`;
+  const state = balanceScore < 200 ? "TOO QUIET" : balanceScore > 500 ? "CHAOS" : "BALANCED";
+  balanceLabelEl.textContent = state;
+  balanceEl.dataset.state = state.toLowerCase().replaceAll(" ", "-");
+  balanceFillEl.style.width = `${balanceScore}%`;
+  balanceMarkerEl.style.left = `${balanceScore}%`;
+}
+
+function updateCrowdBalance(dt) {
+  const dealPull = stores.reduce((total, store) => {
+    const p = posters.find((item) => item.id === store.poster);
+    return total + (p?.available !== false ? p?.traffic / 16 || 0 : 0);
+  }, 0);
+  const crowdPressure = constrain(shoppers.length / 28, 0, 1);
+  const promotionPressure = constrain(dealPull / 1.55, 0, 1);
+  balanceScore = constrain(crowdPressure * 58 + promotionPressure * 42, 0, 100);
+  balanceEventCooldown = Math.max(0, balanceEventCooldown - dt);
+  balanceMessageTime = Math.max(0, balanceMessageTime - dt);
+
+  if (balanceEventCooldown <= 0 && balanceScore >= 470) {
+    const incidents = [
+      "A fight has erupted over the last half-price toaster! Security, move in!",
+      "Shoppers are rushing the door for the penny deals. The crowd is getting rough!",
+      "A tug-of-war over the best bargain has broken out. Keep the crowd under control!",
+    ];
+    showBalanceMessage(random(incidents), "chaos");
+    balanceEventCooldown = random(18, 28);
+  } else if (balanceEventCooldown <= 0 && balanceScore <= 30) {
+    const quietMessages = [
+      "It's too quiet. These deals need more appeal!",
+      "Come on, give shoppers need a reason to come in.",
+      "The food court is echoing. Try a stronger deal.",
+    ];
+    showBalanceMessage(random(quietMessages), "quiet");
+    balanceEventCooldown = random(17, 25);
+  }
+
+  if (balanceMessageTime <= 0) incidentEl.hidden = true;
+}
+
+function showBalanceMessage(message, type) {
+  incidentEl.textContent = message;
+  incidentEl.dataset.state = type;
+  incidentEl.hidden = false;
+  balanceMessageTime = 5;
 }
 
 // Shoppers enter at the mall perimeter, visit a store's one fixed doorway, and leave

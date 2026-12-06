@@ -267,6 +267,7 @@ body {
     left: 14px;
     bottom: 14px;
     z-index: 2;
+    width: min(540px, calc(100% - 28px));
     background: #000;
     color: #fff;
     padding: 8px 12px;
@@ -297,8 +298,103 @@ body {
     background: #6be2c2;
 }
 
+.bottom-meters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: end;
+    margin-top: 5px;
+}
+
+.bottom-meters .progress-track {
+    width: 100%;
+}
+
 .savings-label {
     margin-top: 4px;
+}
+
+.balance-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 800;
+}
+
+.balance-state {
+    color: #bdf58b !important;
+    font-size: 11px;
+}
+
+.balance-meter[data-state="too-quiet"] .balance-state {
+    color: #9bd9ff !important;
+}
+
+.balance-meter[data-state="chaos"] .balance-state {
+    color: #ff8585 !important;
+}
+
+.balance-track {
+    position: relative;
+    height: 10px;
+    margin-top: 7px;
+    border: 1px solid #fff;
+    background: linear-gradient(90deg, #4aa8df 0%, #72c98a 42%, #e6d454 68%, #f04e50 100%);
+}
+
+.balance-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    background: #fff;
+    opacity: 0.28;
+}
+
+.balance-marker {
+    position: absolute;
+    top: -4px;
+    left: 0;
+    width: 5px;
+    height: 16px;
+    background: #fff;
+    border: 1px solid #111;
+    transform: translateX(-50%);
+    transition: left 0.3s ease;
+}
+
+.balance-ends {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    color: #ddd;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.025em;
+}
+
+.incident-banner {
+    position: absolute;
+    z-index: 3;
+    top: 54px;
+    left: 50%;
+    width: max-content;
+    max-width: min(72%, 620px);
+    padding: 10px 16px;
+    transform: translateX(-50%);
+    background: #fff7d6;
+    border: 2px solid #d9a51d;
+    color: #372b0c;
+    box-shadow: 3px 3px 0 #171717;
+    font-size: 13px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.incident-banner[data-state="chaos"] {
+    background: #ffe0e1;
+    border-color: #df303c;
+    color: #7d1018;
 }
 
 .overlay {
