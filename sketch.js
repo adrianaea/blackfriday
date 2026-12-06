@@ -187,11 +187,14 @@ let security = null,
   postersRemoved = 0;
 const posterArt = new Map();
 const music = new Audio("assets/mallmusic.wav");
-music.loop = true;
-music.volume = 0.4;
+music.ontimeupdate = () => {
+  if (music.currentTime > music.duration - 0.3) music.currentTime = 0;
+};
+music.volume = 0.2;
 let musicOn = true;
 const alarmSound = new Audio("assets/alarm.mp3");
 alarmSound.loop = true;
+alarmSound.volume = 0.2;
 const winSound = new Audio("assets/win.mp3");
 const loseSound = new Audio("assets/lose.mp3");
 const CHAOS_LIMIT = 3; // more chaos outbreaks than this downgrades a win from perfect to ok
