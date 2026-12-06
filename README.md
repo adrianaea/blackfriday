@@ -11,6 +11,7 @@ A culture-jamming browser game about Black Friday. You are an ordinary shopper w
 - The top bar shows your progress toward both goals, the items bought, and the time left. Use the **SOUND** button in the sidebar to mute the audio.
 - Keep the crowd balanced: more than 3 chaos outbreaks turns a perfect win into an OK one, and 5 outbreaks shuts the mall down and ends the game.
 
+<!--
 ## Running
 
 Open `index.html` in a web browser. If the images or music do not load, serve the folder locally:
@@ -25,6 +26,7 @@ npx http-server
 # Using VS Code Live Server extension
 # Right-click index.html -> "Open with Live Server"
 ```
+-->
 
 ## Credits
 
@@ -43,6 +45,8 @@ All images were created by me in Affinity, without generative AI:
 - `assets/win.mp3` - sound from https://pixabay.com/sound-effects/film-special-effects-success-fanfare-trumpets-6185/. 
 - `assets/lose.mp3` - sound from https://pixabay.com/sound-effects/film-special-effects-wrong-answer-21-199825/. 
 
+<!--
 ### Libraries
 
 - [p5.js](https://p5js.org/) and p5.sound (`js/p5.js`, `js/addons/p5.sound.min.js`)
+-->
