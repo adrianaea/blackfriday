@@ -188,7 +188,7 @@ let security = null,
 const posterArt = new Map();
 const music = new Audio("assets/mallmusic.wav");
 music.ontimeupdate = () => {
-  if (music.currentTime > music.duration - 0.3) music.currentTime = 0;
+  if (music.currentTime > music.duration - 0.5) music.currentTime = 0;
 };
 music.volume = 0.2;
 let musicOn = true;
