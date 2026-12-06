@@ -88,7 +88,7 @@ const posters = [
     id: 8,
     name: "Everything $5",
     deal: "Everything $5",
-    discount: 5,
+    discount: 0.9, // pay $10 of a $100 basket (2 items at $5)
     basket: 100,
     items: 2,
     traffic: 20,
@@ -225,10 +225,10 @@ function setup() {
   };
   mallImage.src = "assets/mallmap.png";
   for (const p of posters) {
-  const img = new Image();
-  img.src = p.asset;
-  posterArt.set(p.id, img);
-}
+    const img = new Image();
+    img.src = p.asset;
+    posterArt.set(p.id, img);
+  }
   canvas = createCanvas(mapWidth(), mapHeight());
   canvas.parent(mapHost);
   canvas.elt.setAttribute(
@@ -253,7 +253,7 @@ function buildInterface() {
     <button class="toggle open-toggle" type="button">DEALS</button></header>
     <div class="bodygrid"><div class="map-wrap"><div class="map-host"></div><p class="map-error" hidden>Map image could not be loaded (assets/mallmap.png).</p><div class="security-status" role="status">SECURITY PATROL</div>
       <div class="progress"><div>IN MALL <b class="crowd">0</b> · VISITORS <b class="visitor-count">0 / 300</b></div><div class="progress-track"><div class="progress-fill"></div></div><div class="bottom-meters"><div class="savings-meter"><div class="savings-label">SHOPPER SAVINGS GOAL <b class="savings-count">$0 / $12,000</b></div><div class="progress-track"><div class="savings-fill"></div></div></div><div class="balance-meter"><div class="balance-heading">KEEP THE PEACE <b class="balance-state">TOO QUIET</b></div><div class="balance-track" aria-label="Mall crowd balance from too quiet to chaos"><div class="balance-fill"></div><span class="balance-marker"></span></div><div class="balance-ends"><span>TOO QUIET</span><span>BALANCED</span><span>CHAOS</span></div></div></div></div><div class="incident-banner" role="status" aria-live="polite" hidden></div></div>
-      <aside class="sidebar"><div class="side-head"><h2>HIJACK THE ADS</h2><button class="toggle close-toggle" type="button">CLOSE</button></div><p class="help">Drag a deal card onto a store. Balance strong deals with crowd safety: too few offers leave the mall quiet, while too many can trigger chaos.</p><div class="poster-list"></div></aside>
+      <aside class="sidebar"><div class="side-head"><h2>HIJACK THE ADS</h2><button class="toggle close-toggle" type="button">CLOSE</button></div><p class="help">Drag a deal poster onto a store. Balance strong deals with crowd safety: too few offers leave the mall quiet, while too many can trigger chaos.</p><div class="poster-list"></div></aside>
     </div><div class="overlay" hidden><section class="dialog" role="dialog" aria-modal="true"></section></div>`;
   document.body.replaceChildren(app);
   mapHost = app.querySelector(".map-host");
@@ -302,7 +302,11 @@ function renderPosters() {
       e.dataTransfer.setData("text/plain", String(p.id));
       e.dataTransfer.effectAllowed = "copy";
       if (posterImage.complete && posterImage.naturalWidth) {
-        e.dataTransfer.setDragImage(posterImage, posterImage.width / 2, posterImage.height / 2);
+        e.dataTransfer.setDragImage(
+          posterImage,
+          posterImage.width / 2,
+          posterImage.height / 2,
+        );
       }
     });
     card.addEventListener("dragend", () => {
@@ -336,7 +340,7 @@ function showStartScreen() {
   gameState = "start";
   overlay.hidden = false;
   const d = overlay.firstElementChild;
-  d.innerHTML = `<div class="eyebrow">BLACK FRIDAY · AD HIJACKER</div><h2 id="dialog-title">Too good to be true?</h2><p>You're an ordinary shopper who has had enough of disappointing sales. Take over the mall's ads and give shoppers the deals they deserve.</p><ul><li>Each shift starts with a random mix: most stores have no deal, and two or three have a weak 2% sale. Replace an ad by dragging a deal card onto a storefront; the poster artwork follows your cursor.</li><li>Stores without hijacked ads still get occasional customers buying small items. Strong promotions attract much bigger crowds.</li><li>Keep an eye on the amount shoppers save and the number of items they buy. Buy-one-get-one deals add two items; Buy 6, Get 1 adds seven.</li><li>Security moves faster than shoppers. It targets your strongest hijacked deal, warns you at the store, then restores that store's original ad. You can hijack it again.</li><li>Bring in <b>${visitorGoal} shoppers</b> and help them save <b>${money(savingsGoal)}</b> before the five-minute Black Friday rush ends.</li></ul><p><b>Controls:</b> Drag a deal card onto a store. Help shoppers take home more for less.</p><button class="start-button">START THE HIJACK</button>`;
+  d.innerHTML = `<div class="eyebrow">BLACK FRIDAY · AD HIJACKER</div><h2 id="dialog-title">Too Good To Be True?</h2><p>You're an ordinary shopper who has had enough of disappointing sales. Take over the mall's ads and give shoppers the deals they deserve.</p><ul><li>Most stores have no deal, and two or three have a weak 2% sale. Replace an ad by dragging a deal poster onto a storefront; the poster artwork follows your cursor.</li><li>Stores without hijacked ads still get occasional customers buying small items. Strong promotions attract much bigger crowds.</li><li>Keep an eye on the amount shoppers save and the number of items they buy. Buy-one-get-one deals add two items; Buy 6, Get 1 adds seven.</li><li>Security moves faster than shoppers. It targets your strongest hijacked deal, warns you at the store, then restores that store's original ad. You can hijack it again.</li><li>Bring in <b>${visitorGoal} shoppers</b> and help them save <b>${money(savingsGoal)}</b> before the five-minute Black Friday rush ends.</li></ul><p><b>Controls:</b> Drag a deal poster onto a store. Help shoppers take home more for less.</p><button class="start-button">START THE HIJACK</button>`;
   d.querySelector("button").onclick = startGame;
 }
 function startGame() {
@@ -393,7 +397,15 @@ function finishGame() {
   const won = visitors >= visitorGoal && shopperSavings >= savingsGoal;
   const d = overlay.firstElementChild;
   d.classList.add("report-dialog");
-  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${won ? "The shoppers won. The mall had a day." : "The mall has closed."}</h2><p>${Math.floor(visitors)} shoppers attracted · ${itemsBought.toLocaleString("en-US")} items bought · ${money(shopperSavings)} saved · ${postersRemoved} ads reset by security</p>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak || 0} items · ${money(dealSavings.weak || 0)} saved</span>${posters.filter((p) => p.available !== false).map((p) => `<span>${p.name}: ${dealItems[p.id] || 0} items · ${money(dealSavings[p.id] || 0)} saved</span>`).join("")}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? "You met both goals." : "Goal: 300 shoppers and $12,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
+  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${won ? "The shoppers won. The mall had a day." : "The mall has closed."}</h2><p>${Math.floor(visitors)} shoppers attracted · ${itemsBought.toLocaleString("en-US")} items bought · ${money(shopperSavings)} saved · ${postersRemoved} ads reset by security</p>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak || 0} items · ${money(dealSavings.weak || 0)} saved</span>${posters
+    .filter((p) => p.available !== false)
+    .map(
+      (p) =>
+        `<span>${p.name}: ${dealItems[p.id] || 0} items · ${money(dealSavings[p.id] || 0)} saved</span>`,
+    )
+    .join(
+      "",
+    )}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? "You met both goals." : "Goal: 500 shoppers and $50,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
   d.querySelector("button").onclick = () => {
     d.classList.remove("report-dialog");
     showStartScreen();
@@ -436,25 +448,44 @@ function updateStats() {
   savingsEl.textContent = `${money(shopperSavings)} / ${money(savingsGoal)}`;
   progressEl.style.width = `${Math.min(100, (visitors / visitorGoal) * 100)}%`;
   savingsProgressEl.style.width = `${Math.min(100, (shopperSavings / savingsGoal) * 100)}%`;
-  const state = balanceScore < 200 ? "TOO QUIET" : balanceScore > 500 ? "CHAOS" : "BALANCED";
+  const state =
+    balanceScore < QUIET_BELOW
+      ? "TOO QUIET"
+      : balanceScore >= CHAOS_FROM
+        ? "CHAOS"
+        : "BALANCED";
   balanceLabelEl.textContent = state;
   balanceEl.dataset.state = state.toLowerCase().replaceAll(" ", "-");
   balanceFillEl.style.width = `${balanceScore}%`;
   balanceMarkerEl.style.left = `${balanceScore}%`;
 }
 
+const HOT_TRAFFIC = 10; // deals at or above this count as "better deals"
+const QUIET_BELOW = 30;
+const CHAOS_FROM = 75;
+const CHAOS_STORES = 12; // strong deals needed before chaos is possible
+
 function updateCrowdBalance(dt) {
-  const dealPull = stores.reduce((total, store) => {
+  let hot = 0,
+    mild = 0;
+  for (const store of stores) {
     const p = posters.find((item) => item.id === store.poster);
-    return total + (p?.available !== false ? p?.traffic / 16 || 0 : 0);
-  }, 0);
-  const crowdPressure = constrain(shoppers.length / 28, 0, 1);
-  const promotionPressure = constrain(dealPull / 1.55, 0, 1);
-  balanceScore = constrain(crowdPressure * 58 + promotionPressure * 42, 0, 100);
+    if (!p || p.available === false) continue; // mall's original ads don't count
+    if (p.traffic >= HOT_TRAFFIC) hot++;
+    else mild++;
+  }
+
+  let target = hot * 16 + mild * 4 + constrain(shoppers.length / 80, 0, 1) * 8;
+  if (hot < CHAOS_STORES) target = Math.min(target, CHAOS_FROM - 1); // no chaos yet
+  target = constrain(target, 0, 100);
+
+  // ease toward the target so the meter moves smoothly instead of jumping
+  balanceScore += (target - balanceScore) * Math.min(1, dt * 1.5);
+
   balanceEventCooldown = Math.max(0, balanceEventCooldown - dt);
   balanceMessageTime = Math.max(0, balanceMessageTime - dt);
 
-  if (balanceEventCooldown <= 0 && balanceScore >= 470) {
+  if (balanceEventCooldown <= 0 && balanceScore >= CHAOS_FROM) {
     const incidents = [
       "A fight has erupted over the last half-price toaster! Security, move in!",
       "Shoppers are rushing the door for the penny deals. The crowd is getting rough!",
@@ -462,10 +493,10 @@ function updateCrowdBalance(dt) {
     ];
     showBalanceMessage(random(incidents), "chaos");
     balanceEventCooldown = random(18, 28);
-  } else if (balanceEventCooldown <= 0 && balanceScore <= 30) {
+  } else if (balanceEventCooldown <= 0 && balanceScore < QUIET_BELOW) {
     const quietMessages = [
       "It's too quiet. These deals need more appeal!",
-      "Come on, give shoppers need a reason to come in.",
+      "Shoppers need a reason to come in.",
       "The food court is echoing. Try a stronger deal.",
     ];
     showBalanceMessage(random(quietMessages), "quiet");
@@ -491,10 +522,17 @@ const exits = [
   { x: 0.9, y: 0.77 },
 ];
 function spawnVisitors(dt) {
-  const options = stores.map((s, i) => ({ s, i, p: posters.find((p) => p.id === s.poster) }));
+  const options = stores.map((s, i) => ({
+    s,
+    i,
+    p: posters.find((p) => p.id === s.poster),
+  }));
   // Stores without a hijacked ad still draw a tiny trickle of regular shoppers.
   // Each active deal adds a much larger stream on top of that baseline.
-  const rate = options.reduce((sum, x) => sum + (x.p?.traffic / 16 || 0) + 0.01, 0);
+  const rate = options.reduce(
+    (sum, x) => sum + (x.p?.traffic / 16 || 0) + 0.01,
+    0,
+  );
   spawnRemainder += rate * dt;
   while (spawnRemainder >= 1) {
     spawnRemainder -= 1;
@@ -815,7 +853,10 @@ function updateSecurity(dt) {
   if (security.state === "patrol" && security.cooldown <= 0) {
     const active = stores
       .map((s, i) => ({ s, i, p: posters.find((p) => p.id === s.poster) }))
-      .filter((x) => x.p && x.s.poster !== x.s.originalPoster && x.p.available !== false)
+      .filter(
+        (x) =>
+          x.p && x.s.poster !== x.s.originalPoster && x.p.available !== false,
+      )
       .sort((a, b) => b.p.traffic - a.p.traffic);
     if (active.length) {
       const target = active[0];
@@ -980,17 +1021,23 @@ function drawMap() {
     textAlign(CENTER, CENTER);
     textStyle(BOLD);
     textSize(constrain(width * 0.018, 8, 13));
-    text(`STORE ${String(i + 1).padStart(2, "0")}`, b.x + b.w / 2, b.y + b.h / 2);
+    text(
+      `STORE ${String(i + 1).padStart(2, "0")}`,
+      b.x + b.w / 2,
+      b.y + b.h / 2,
+    );
     const art = p && posterArt.get(p.id);
-if (art && art.complete && art.naturalWidth > 0) {
-  const ratio = art.naturalWidth / art.naturalHeight;
+    if (art && art.complete && art.naturalWidth > 0) {
+      const ratio = art.naturalWidth / art.naturalHeight;
       const ph = Math.min(100, b.h * 0.78);
       const pw = Math.min(68, b.w * 0.66, ph * ratio);
       const door = storeDoor(i);
       const posterX =
-        constrain(door.x * width, b.x + pw / 2 + 3, b.x + b.w - pw / 2 - 3) - pw / 2;
+        constrain(door.x * width, b.x + pw / 2 + 3, b.x + b.w - pw / 2 - 3) -
+        pw / 2;
       const posterY =
-        constrain(door.y * height, b.y + ph / 2 + 3, b.y + b.h - ph / 2 - 3) - ph / 2;
+        constrain(door.y * height, b.y + ph / 2 + 3, b.y + b.h - ph / 2 - 3) -
+        ph / 2;
       push();
       drawingContext.save();
       drawingContext.shadowColor = "rgba(0, 0, 0, 0.42)";
