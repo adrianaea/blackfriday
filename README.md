@@ -8,7 +8,8 @@ A culture-jamming browser game about Black Friday. You are an ordinary shopper w
 - Shoppers walk to the store doorways in front of the posters. Stronger deals draw bigger crowds and save shoppers more money.
 - Security targets your strongest hijacked deal and restores the store's original ad, but you can hijack it again.
 - Goal: bring in **1,000 shoppers** and help them save **$100,000** before the five-minute shift ends.
-- The top bar shows your progress toward both goals, the items bought, and the time left. Use the **MUSIC** button in the sidebar to mute the soundtrack.
+- The top bar shows your progress toward both goals, the items bought, and the time left. Use the **SOUND** button in the sidebar to mute the audio.
+- Keep the crowd balanced: more than 3 chaos outbreaks turns a perfect win into an OK one.
 
 ## Running
 
@@ -37,6 +38,10 @@ All images were created by me in Affinity, without generative AI:
 ### Audio
 
 - `assets/mallmusic.wav` - music from https://samplefocus.com/samples/progressive-music-loop.
+- `assets/alarm.mp3`, `assets/win.mp3`, `assets/lose.mp3` - sound effects from [Freesound](https://freesound.org/). Title: _TODO_, Author: _TODO_, License: _TODO_, Link: _TODO_ (fill in for each file).
+- `assets/alarm.mp3` - sound from https://pixabay.com/sound-effects/film-special-effects-philippines-eas-alarm-philippines-427006/. 
+- `assets/win.mp3` - sound from https://pixabay.com/sound-effects/film-special-effects-success-fanfare-trumpets-6185/. 
+- `assets/lose.mp3` - sound from https://pixabay.com/sound-effects/film-special-effects-wrong-answer-21-199825/. 
 
 ### Libraries
 
