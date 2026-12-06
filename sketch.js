@@ -168,19 +168,15 @@ const visitorGoal = 1000,
 let gameState = "start",
   timeLeft = shiftLength,
   visitors = 0,
-  exitedVisitors = 0,
   regularPurchases = 0,
   itemsBought = 0,
-  profit = 0,
   grossRevenue = 0,
-  inventoryCost = 0,
   shopperSavings = 0,
   lastTick = 0;
 let shoppers = [],
   mallImage,
   canvas,
   mapHost,
-  sidebar,
   overlay,
   app,
   draggedPoster = null,
@@ -190,6 +186,10 @@ let security = null,
   securityMessageTime = 0,
   postersRemoved = 0;
 const posterArt = new Map();
+const music = new Audio("assets/mallmusic.wav");
+music.loop = true;
+music.volume = 0.4;
+let musicOn = true;
 let balanceEl,
   balanceFillEl,
   balanceMarkerEl,
@@ -198,22 +198,17 @@ let balanceEl,
   balanceScore = 0,
   balanceEventCooldown = 0,
   balanceMessageTime = 0;
-let minuteReport = [],
-  balanceHistory = [],
+let balanceHistory = [],
   balanceSampleTime = 0,
-  dealPurchases = {},
   dealSavings = {},
   dealItems = {},
   posterUses = {};
 let timerEl,
-  crowdEl,
   itemsEl,
-  savedTotalEl,
   visitorsEl,
   savingsEl,
   progressEl,
   savingsProgressEl,
-  messageEl,
   finishButton;
 
 function setup() {
@@ -251,7 +246,6 @@ function setup() {
 function buildInterface() {
   app = document.querySelector(".app");
   mapHost = app.querySelector(".map-host");
-  sidebar = app.querySelector(".sidebar");
   overlay = app.querySelector(".overlay");
   timerEl = app.querySelector(".timer");
   itemsEl = app.querySelector(".items-bought");
@@ -264,10 +258,17 @@ function buildInterface() {
   balanceMarkerEl = app.querySelector(".balance-marker");
   balanceLabelEl = app.querySelector(".balance-state");
   incidentEl = app.querySelector(".incident-banner");
-  messageEl = app.querySelector(".map-error");
   securityStatus = app.querySelector(".security-status");
   finishButton = app.querySelector(".finish-button");
   finishButton.onclick = finishGame;
+  const musicButton = app.querySelector(".music-button");
+  musicButton.onclick = () => {
+    musicOn = !musicOn;
+    musicButton.textContent = `MUSIC: ${musicOn ? "ON" : "OFF"}`;
+    musicButton.setAttribute("aria-pressed", musicOn);
+    if (musicOn && gameState === "playing") music.play().catch(() => {});
+    else music.pause();
+  };
 }
 
 function renderPosters() {
@@ -310,8 +311,8 @@ function handleCanvasDrop(e) {
   const rect = canvas.elt.getBoundingClientRect();
   const x = ((e.clientX - rect.left) * width) / rect.width,
     y = ((e.clientY - rect.top) * height) / rect.height;
-  const i = stores.findIndex((s) => {
-    const b = storeBounds(stores.indexOf(s));
+  const i = stores.findIndex((_, idx) => {
+    const b = storeBounds(idx);
     return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
   });
   if (i >= 0) applyPoster(i, id);
@@ -348,19 +349,14 @@ function startGame() {
   shoppers = [];
   timeLeft = shiftLength;
   visitors = 0;
-  exitedVisitors = 0;
   regularPurchases = 0;
   itemsBought = 0;
-  profit = 0;
   grossRevenue = 0;
-  inventoryCost = 0;
   shopperSavings = 0;
   spawnRemainder = 0;
   postersRemoved = 0;
-  minuteReport = [];
   balanceHistory = [{ second: 0, score: balanceScore }];
   balanceSampleTime = 0;
-  dealPurchases = Object.fromEntries(posters.map((p) => [p.id, 0]));
   dealSavings = Object.fromEntries(posters.map((p) => [p.id, 0]));
   dealItems = Object.fromEntries(posters.map((p) => [p.id, 0]));
   posterUses = Object.fromEntries(posters.map((p) => [p.id, 0]));
@@ -370,11 +366,11 @@ function startGame() {
   balanceMessageTime = 0;
   incidentEl.hidden = true;
   securityStatus.textContent = "SECURITY PATROL";
-  minuteReportAt(0);
   gameState = "playing";
   finishButton.disabled = false;
   security = createSecurity();
   lastTick = performance.now();
+  if (musicOn) music.play().catch(() => {});
   overlay.hidden = true;
   updateStats();
 }
@@ -382,6 +378,7 @@ function finishGame() {
   if (gameState !== "playing") return;
   gameState = "finished";
   finishButton.disabled = true;
+  music.pause();
   const elapsedShift = shiftLength - timeLeft;
   const lastBalanceSample = balanceHistory[balanceHistory.length - 1];
   if (!lastBalanceSample || lastBalanceSample.second < elapsedShift) {
@@ -389,8 +386,6 @@ function finishGame() {
   } else {
     lastBalanceSample.score = balanceScore;
   }
-  const reportMinute = Math.min(5, Math.ceil(elapsedShift / 60));
-  minuteReportAt(reportMinute, true);
   overlay.hidden = false;
   const won = visitors >= visitorGoal && shopperSavings >= savingsGoal;
   const d = overlay.firstElementChild;
@@ -414,10 +409,7 @@ function updateGame() {
   const now = performance.now();
   let elapsed = Math.min((now - lastTick) / 1000, timeLeft);
   lastTick = now;
-  const oldMinute = Math.floor((shiftLength - timeLeft) / 60);
   timeLeft -= elapsed;
-  const currentMinute = Math.floor((shiftLength - timeLeft) / 60);
-  for (let m = oldMinute + 1; m <= currentMinute; m++) minuteReportAt(m);
   for (const s of stores)
     if (s.poster !== null && s.remaining > 0) {
       s.remaining -= elapsed;
@@ -437,7 +429,6 @@ function updateGame() {
   }
   if (timeLeft <= 0) {
     timeLeft = 0;
-    minuteReportAt(5);
     finishGame();
   }
   updateStats();
@@ -465,15 +456,13 @@ function updateStats() {
 
 const HOT_TRAFFIC = 20; // deals at or above this count as "great deals" that can cause chaos
 const MILD_TRAFFIC = 10; // deals between this and HOT_TRAFFIC are "balanced deals"
-const WEAK_TRAFFIC = 5;  // deals below this don't affect balance
 const QUIET_BELOW = 30;
 const CHAOS_FROM = 75;
 const CHAOS_STORES = 8; // great deals needed before chaos is possible
 
 function updateCrowdBalance(dt) {
   let great = 0,  // traffic >= HOT_TRAFFIC (great deals)
-    balanced = 0, // traffic >= MILD_TRAFFIC and < HOT_TRAFFIC (balanced deals)
-    weak = 0;     // traffic < MILD_TRAFFIC (weak deals - don't affect balance)
+    balanced = 0; // traffic >= MILD_TRAFFIC and < HOT_TRAFFIC (balanced deals)
   
   for (const store of stores) {
     const p = posters.find((item) => item.id === store.poster);
@@ -481,7 +470,6 @@ function updateCrowdBalance(dt) {
     
     if (p.traffic >= HOT_TRAFFIC) great++;
     else if (p.traffic >= MILD_TRAFFIC) balanced++;
-    else weak++;
   }
 
   // Weak deals don't contribute to balance - mall stays at 1-3 people
@@ -744,27 +732,20 @@ function updateShoppers(dt) {
         const p = posters.find((item) => item.id === s.dealId);
         if (p) {
           const saved = p.basket * p.discount,
-            paid = p.basket - saved,
-            cost = p.basket * 0.62;
+            paid = p.basket - saved;
           itemsBought += p.items;
           shopperSavings += saved;
           grossRevenue += paid;
-          inventoryCost += cost;
-          profit += paid - cost;
-          dealPurchases[p.id]++;
           dealSavings[p.id] += saved;
           dealItems[p.id] += p.items;
         } else {
           const smallBasket = 12;
           itemsBought++;
           grossRevenue += smallBasket;
-          inventoryCost += smallBasket * 0.62;
-          profit += smallBasket * 0.38;
           regularPurchases++;
         }
       } else {
         shoppers.splice(i, 1);
-        exitedVisitors++;
       }
       continue;
     }
@@ -945,70 +926,8 @@ function moveSecurityAlongPath(actor, dt) {
   actor.y += ((dy / d) * step * width) / height;
   return false;
 }
-function minuteReportAt(minute, force = false) {
-  const existing = minuteReport.findIndex((x) => x.minute === minute);
-  if (existing >= 0 && !force) return;
-  const prev =
-    existing > 0
-      ? minuteReport[existing - 1]
-      : minuteReport[0]?.minute === 0 && minute !== 0
-        ? minuteReport[0]
-        : { visitors: 0, exited: 0 };
-  const row = {
-    minute,
-    visitors: Math.floor(visitors),
-    exited: exitedVisitors,
-    items: itemsBought,
-    newVisitors: Math.floor(visitors) - prev.visitors,
-    newExits: exitedVisitors - prev.exited,
-    profit: Math.round(profit),
-    revenue: Math.round(grossRevenue),
-    savings: Math.round(shopperSavings),
-  };
-  if (existing >= 0) minuteReport[existing] = row;
-  else minuteReport.push(row);
-  minuteReport.sort((a, b) => a.minute - b.minute);
-}
 function money(n) {
   return `${n < 0 ? "−" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
-}
-function buildReportChart() {
-  const rows = minuteReport.slice().sort((a, b) => a.minute - b.minute);
-  if (!rows.length) return "";
-  const W = 820,
-    H = 260,
-    L = 52,
-    R = 24,
-    T = 26,
-    B = 42,
-    plotW = W - L - R,
-    plotH = H - T - B,
-    maxVisitors = Math.max(
-      10,
-      ...rows.flatMap((r) => [r.newVisitors, r.newExits]),
-    ),
-    maxSavings = Math.max(1, ...rows.map((r) => r.savings));
-  const barW = (plotW / 5) * 0.42;
-  const bars = rows
-    .map((r) => {
-      const center = L + (r.minute / 5) * plotW;
-      const bh1 = (r.newVisitors / maxVisitors) * plotH,
-        bh2 = (r.newExits / maxVisitors) * plotH;
-      return `<rect x="${center - barW}" y="${T + plotH - bh1}" width="${barW}" height="${bh1}" fill="#c64cff" opacity=".85"><title>Minute ${r.minute}: ${r.newVisitors} arrivals</title></rect><rect x="${center}" y="${T + plotH - bh2}" width="${barW}" height="${bh2}" fill="#41b8c5" opacity=".85"><title>Minute ${r.minute}: ${r.newExits} departures</title></rect>`;
-    })
-    .join("");
-  const pts = rows
-    .map(
-      (r) =>
-        `${L + (r.minute / 5) * plotW},${T + plotH - (r.savings / maxSavings) * plotH}`,
-    )
-    .join(" ");
-  const labels = Array.from(
-    { length: 6 },
-    (_, m) =>
-      `<text x="${L + (m / 5) * plotW}" y="${H - 13}" text-anchor="middle" font-size="12">${m}m</text>`,
-  ).join("");
-  return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Shopper arrivals and departures each minute, with total savings over time"><text x="${L}" y="17" font-size="13" font-weight="bold">SHOPPER ACTIVITY &amp; SAVINGS</text><line x1="${L}" y1="${T + plotH}" x2="${W - R}" y2="${T + plotH}" stroke="#555"/>${[0, 0.5, 1].map((v) => `<line x1="${L}" y1="${T + plotH - v * plotH}" x2="${W - R}" y2="${T + plotH - v * plotH}" stroke="#ddd"/>`).join("")}${bars}<polyline points="${pts}" fill="none" stroke="#36a981" stroke-width="4" stroke-linejoin="round"/>${rows.map((r) => `<circle cx="${L + (r.minute / 5) * plotW}" cy="${T + plotH - (r.savings / maxSavings) * plotH}" r="4" fill="#36a981"><title>Minute ${r.minute}: ${money(r.savings)} saved</title></circle>`).join("")}${labels}<text x="${W - R - 230}" y="17" fill="#c64cff" font-size="12">■ arrivals</text><text x="${W - R - 160}" y="17" fill="#168b99" font-size="12">■ departures</text><text x="${W - R - 70}" y="17" fill="#208663" font-size="12">━ saved</text></svg>`;
 }
 function buildReportChart() {
   const rows = balanceHistory.slice().sort((a, b) => a.second - b.second);
@@ -1019,11 +938,8 @@ function buildReportChart() {
   const x = (second) => L + (second / runtime) * plotW;
   const y = (score) => T + plotH - (score / 100) * plotH;
   const points = rows.map((r) => `${x(r.second)},${y(r.score)}`).join(" ");
-  const horizontal = [].map((score) =>
-    `<line x1="${L}" y1="${y(score)}" x2="${W - R}" y2="${y(score)}" stroke="#ddd"/><text x="${L - 8}" y="${y(score) + 4}" text-anchor="end" font-size="11">${score}</text>`,
-  ).join("");
   const quietY = y(30), balancedY = y(75);
-  return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Crowd balance score across the game runtime"><text x="${L}" y="17" font-size="13" font-weight="bold">CROWD BALANCE THROUGHOUT THE SHIFT</text><rect x="${L}" y="${T}" width="${plotW}" height="${quietY - T}" fill="#ff0000" fill-opacity=".16"/><rect x="${L}" y="${quietY}" width="${plotW}" height="${balancedY - quietY}" fill="#00a000" fill-opacity=".16"/><rect x="${L}" y="${balancedY}" width="${plotW}" height="${T + plotH - balancedY}" fill="#add8e6" fill-opacity=".34"/>${horizontal}<polyline points="${points}" fill="none" stroke="#5040b5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><text x="${W - R - 54}" y="${T + 14}" fill="#a43a3a" font-size="10">CHAOS</text><text x="${W - R - 78}" y="${quietY + 14}" fill="#46753b" font-size="10">BALANCED</text><text x="${W - R - 72}" y="${T + plotH - 7}" fill="#34709b" font-size="10">TOO QUIET</text><text x="14" y="${T + plotH / 2}" transform="rotate(-90 14 ${T + plotH / 2})" text-anchor="middle" font-size="11">BALANCE SCORE</text></svg>`;
+  return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Crowd balance score across the game runtime"><text x="${L}" y="17" font-size="13" font-weight="bold">CROWD BALANCE THROUGHOUT THE SHIFT</text><rect x="${L}" y="${T}" width="${plotW}" height="${quietY - T}" fill="#ff0000" fill-opacity=".16"/><rect x="${L}" y="${quietY}" width="${plotW}" height="${balancedY - quietY}" fill="#00a000" fill-opacity=".16"/><rect x="${L}" y="${balancedY}" width="${plotW}" height="${T + plotH - balancedY}" fill="#add8e6" fill-opacity=".34"/><polyline points="${points}" fill="none" stroke="#5040b5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><text x="${W - R - 54}" y="${T + 14}" fill="#a43a3a" font-size="10">CHAOS</text><text x="${W - R - 78}" y="${quietY + 14}" fill="#46753b" font-size="10">BALANCED</text><text x="${W - R - 72}" y="${T + plotH - 7}" fill="#34709b" font-size="10">TOO QUIET</text><text x="14" y="${T + plotH / 2}" transform="rotate(-90 14 ${T + plotH / 2})" text-anchor="middle" font-size="11">BALANCE SCORE</text></svg>`;
 }
 function mapWidth() {
   const availableWidth = mapHost.clientWidth || 800;

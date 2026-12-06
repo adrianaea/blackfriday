@@ -1,12 +1,18 @@
-# blackfriday
+# Black Friday: Ad Hijacker
 
-## Getting Started
+A culture-jamming browser game about Black Friday. You are an ordinary shopper who has had enough of disappointing sales, so you take over the mall's ads and give shoppers the deals they deserve. Security keeps trying to restore the original ads, and the crowd has to stay balanced: too quiet and nobody shows up, too many great deals and the mall descends into chaos.
 
-Open `index.html` in your web browser and start editing `sketch.js`.
+## How to Play
 
-## Running Locally
+- Drag a deal poster from the sidebar onto a storefront on the mall map.
+- Shoppers walk to the store doorways in front of the posters. Stronger deals draw bigger crowds and save shoppers more money.
+- Security targets your strongest hijacked deal and restores the store's original ad, but you can hijack it again.
+- Goal: bring in **1,000 shoppers** and help them save **$100,000** before the five-minute shift ends.
+- The top bar shows your progress toward both goals, the items bought, and the time left. Use the **MUSIC** button in the sidebar to mute the soundtrack.
 
-For projects with media files, use a local server:
+## Running
+
+Open `index.html` in a web browser. If the images or music do not load, serve the folder locally:
 
 ```bash
 # Using Python
@@ -19,7 +25,19 @@ npx http-server
 # Right-click index.html -> "Open with Live Server"
 ```
 
-## Resources
+## Credits
 
-- [p5.js 2.0](https://p5js.org/)
-- [p5.js Reference](https://p5js.org/reference/)
+### Visual assets (made by me)
+
+All images were created by me in Affinity, without generative AI:
+
+- `assets/SALE_1.png` through `assets/SALE_10.png` - the ten sale posters
+- `assets/mallmap.png` - the mall map
+
+### Audio
+
+- `assets/mallmusic.wav` - music from https://samplefocus.com/samples/progressive-music-loop.
+
+### Libraries
+
+- [p5.js](https://p5js.org/) and p5.sound (`js/p5.js`, `js/addons/p5.sound.min.js`)
