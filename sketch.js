@@ -85,6 +85,18 @@ const posters = [
     color: "#5cf1ff",
   },
   {
+    id: 10,
+    name: "Out of This World",
+    deal: "75% off",
+    discount: 0.75,
+    basket: 100,
+    items: 6,
+    traffic: 15,
+    duration: 45,
+    asset: "assets/SALE_10.png",
+    color: "#0097c1",
+  },
+  {
     id: 8,
     name: "Everything $5",
     deal: "Everything $5",
@@ -94,7 +106,7 @@ const posters = [
     traffic: 20,
     duration: 15,
     asset: "assets/SALE_8.png",
-    color: "#0097c1",
+    color: "#00197f",
   },
   {
     id: 9,
@@ -106,18 +118,6 @@ const posters = [
     traffic: 25,
     duration: 28,
     asset: "assets/SALE_9.png",
-    color: "#00197f",
-  },
-  {
-    id: 10,
-    name: "Out of This World",
-    deal: "75% off",
-    discount: 0.75,
-    basket: 100,
-    items: 6,
-    traffic: 15,
-    duration: 45,
-    asset: "assets/SALE_10.png",
     color: "#f45cff",
   },
   {
@@ -246,16 +246,7 @@ function setup() {
 }
 
 function buildInterface() {
-  app = document.createElement("main");
-  app.className = "app";
-  app.innerHTML = `<header class="topbar">
-    <div class="topstat first-stat"><button class="finish-button" type="button" disabled>FINISH GAME</button><span class="timer">5:00</span></div><div class="topstat metric-stat"><span class="metric-label">AMOUNT SAVED</span><span class="metric-value saved-total">$0</span></div><div class="topstat metric-stat"><span class="metric-label">ITEMS BOUGHT</span><span class="metric-value items-bought">0</span></div>
-    <button class="toggle open-toggle" type="button">DEALS</button></header>
-    <div class="bodygrid"><div class="map-wrap"><div class="map-host"></div><p class="map-error" hidden>Map image could not be loaded (assets/mallmap.png).</p><div class="security-status" role="status">SECURITY PATROL</div>
-      <div class="progress"><div>IN MALL <b class="crowd">0</b> · VISITORS <b class="visitor-count">0 / 300</b></div><div class="progress-track"><div class="progress-fill"></div></div><div class="bottom-meters"><div class="savings-meter"><div class="savings-label">SHOPPER SAVINGS GOAL <b class="savings-count">$0 / $12,000</b></div><div class="progress-track"><div class="savings-fill"></div></div></div><div class="balance-meter"><div class="balance-heading">KEEP THE PEACE <b class="balance-state">TOO QUIET</b></div><div class="balance-track" aria-label="Mall crowd balance from too quiet to chaos"><div class="balance-fill"></div><span class="balance-marker"></span></div><div class="balance-ends"><span>TOO QUIET</span><span>BALANCED</span><span>CHAOS</span></div></div></div></div><div class="incident-banner" role="status" aria-live="polite" hidden></div></div>
-      <aside class="sidebar"><div class="side-head"><h2>HIJACK THE ADS</h2><button class="toggle close-toggle" type="button">CLOSE</button></div><p class="help">Drag a deal poster onto a store. Balance strong deals with crowd safety: too few offers leave the mall quiet, while too many can trigger chaos.</p><div class="poster-list"></div></aside>
-    </div><div class="overlay" hidden><section class="dialog" role="dialog" aria-modal="true"></section></div>`;
-  document.body.replaceChildren(app);
+  app = document.querySelector(".app");
   mapHost = app.querySelector(".map-host");
   sidebar = app.querySelector(".sidebar");
   overlay = app.querySelector(".overlay");
@@ -276,11 +267,6 @@ function buildInterface() {
   securityStatus = app.querySelector(".security-status");
   finishButton = app.querySelector(".finish-button");
   finishButton.onclick = finishGame;
-  app.querySelector(".open-toggle").onclick = () => {
-    sidebar.classList.toggle("closed");
-  };
-  app.querySelector(".close-toggle").onclick = () =>
-    sidebar.classList.add("closed");
 }
 
 function renderPosters() {
@@ -460,23 +446,35 @@ function updateStats() {
   balanceMarkerEl.style.left = `${balanceScore}%`;
 }
 
-const HOT_TRAFFIC = 10; // deals at or above this count as "better deals"
+const HOT_TRAFFIC = 20; // deals at or above this count as "great deals" that can cause chaos
+const MILD_TRAFFIC = 10; // deals between this and HOT_TRAFFIC are "balanced deals"
+const WEAK_TRAFFIC = 5;  // deals below this don't affect balance
 const QUIET_BELOW = 30;
 const CHAOS_FROM = 75;
-const CHAOS_STORES = 12; // strong deals needed before chaos is possible
+const CHAOS_STORES = 8; // great deals needed before chaos is possible
 
 function updateCrowdBalance(dt) {
-  let hot = 0,
-    mild = 0;
+  let great = 0,  // traffic >= HOT_TRAFFIC (great deals)
+    balanced = 0, // traffic >= MILD_TRAFFIC and < HOT_TRAFFIC (balanced deals)
+    weak = 0;     // traffic < MILD_TRAFFIC (weak deals - don't affect balance)
+  
   for (const store of stores) {
     const p = posters.find((item) => item.id === store.poster);
     if (!p || p.available === false) continue; // mall's original ads don't count
-    if (p.traffic >= HOT_TRAFFIC) hot++;
-    else mild++;
+    
+    if (p.traffic >= HOT_TRAFFIC) great++;
+    else if (p.traffic >= MILD_TRAFFIC) balanced++;
+    else weak++;
   }
 
-  let target = hot * 16 + mild * 4 + constrain(shoppers.length / 80, 0, 1) * 8;
-  if (hot < CHAOS_STORES) target = Math.min(target, CHAOS_FROM - 1); // no chaos yet
+  // Weak deals don't contribute to balance - mall stays at 1-3 people
+  // Balanced deals add to traffic smoothly - 20% deal on each store adds 4 points
+  // Great deals add more and can trigger chaos if 7+ stores have them
+  let target = balanced * 4 + great * 16 + constrain(shoppers.length / 80, 0, 1) * 8;
+  
+  // Only allow chaos if we have CHAOS_STORES or more great deals
+  if (great < CHAOS_STORES) target = Math.min(target, CHAOS_FROM - 1);
+  
   target = constrain(target, 0, 100);
 
   // ease toward the target so the meter moves smoothly instead of jumping

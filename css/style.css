@@ -151,11 +151,6 @@ body {
     flex-direction: column;
     gap: 9px;
     overflow: auto;
-    transition: width 0.2s;
-}
-
-.sidebar.closed {
-    display: none;
 }
 
 .side-head {
@@ -510,10 +505,6 @@ body {
         bottom: 0;
         width: min(260px, 78vw);
         box-shadow: -5px 0 18px #0006;
-    }
-
-    .sidebar.closed {
-        display: none;
     }
 
     .topbar {

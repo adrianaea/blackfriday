@@ -3,12 +3,68 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>blackfriday</title>
+    <title>Black Friday: Ad Hijacker</title>
     <link rel="stylesheet" href="css/style.css">
     <script src="js/p5.js"></script>
     <script src="js/addons/p5.sound.min.js"></script>
 </head>
 <body>
+    <div class="app">
+        <header class="topbar">
+            <div class="topstat first-stat">
+                <button class="finish-button" type="button" disabled>FINISH GAME</button>
+                <span class="timer">5:00</span>
+            </div>
+            <div class="topstat metric-stat">
+                <span class="metric-label">AMOUNT SAVED</span>
+                <span class="metric-value saved-total">$0</span>
+            </div>
+            <div class="topstat metric-stat">
+                <span class="metric-label">ITEMS BOUGHT</span>
+                <span class="metric-value items-bought">0</span>
+            </div>
+        </header>
+        <div class="bodygrid">
+            <div class="map-wrap">
+                <div class="map-host"></div>
+                <p class="map-error" hidden>Map image could not be loaded (assets/mallmap.png).</p>
+                <div class="security-status" role="status">SECURITY PATROL</div>
+                <div class="progress">
+                    <div>IN MALL <b class="crowd">0</b> · VISITORS <b class="visitor-count">0 / 300</b></div>
+                    <div class="progress-track"><div class="progress-fill"></div></div>
+                    <div class="bottom-meters">
+                        <div class="savings-meter">
+                            <div class="savings-label">SHOPPER SAVINGS GOAL <b class="savings-count">$0 / $12,000</b></div>
+                            <div class="progress-track"><div class="savings-fill"></div></div>
+                        </div>
+                        <div class="balance-meter">
+                            <div class="balance-heading">KEEP THE PEACE <b class="balance-state">TOO QUIET</b></div>
+                            <div class="balance-track" aria-label="Mall crowd balance from too quiet to chaos">
+                                <div class="balance-fill"></div>
+                                <span class="balance-marker"></span>
+                            </div>
+                            <div class="balance-ends">
+                                <span>TOO QUIET</span>
+                                <span>BALANCED</span>
+                                <span>CHAOS</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="incident-banner" role="status" aria-live="polite" hidden></div>
+            </div>
+            <aside class="sidebar">
+                <div class="side-head">
+                    <h2>HIJACK THE ADS</h2>
+                </div>
+                <p class="help">Drag a deal poster onto a store. Balance strong deals with crowd safety: too few offers leave the mall quiet, while too many can trigger chaos.</p>
+                <div class="poster-list"></div>
+            </aside>
+        </div>
+        <div class="overlay" hidden>
+            <section class="dialog" role="dialog" aria-modal="true"></section>
+        </div>
+    </div>
     <script src="sketch.js"></script>
 </body>
 </html>
