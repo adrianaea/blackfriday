@@ -68,7 +68,7 @@ const posters = [
     basket: 100,
     items: 4,
     traffic: 10,
-    duration: 35,
+    duration: 25,
     asset: "assets/SALE_6.png",
     color: "#004d2a",
   },
@@ -80,24 +80,24 @@ const posters = [
     basket: 100,
     items: 2,
     traffic: 15,
-    duration: 25,
+    duration: 20,
     asset: "assets/SALE_7.png",
     color: "#5cf1ff",
   },
   {
-    id: 10,
+    id: 8,
     name: "Out of This World",
     deal: "75% off",
     discount: 0.75,
     basket: 100,
     items: 6,
     traffic: 15,
-    duration: 45,
+    duration: 20,
     asset: "assets/SALE_10.png",
     color: "#0097c1",
   },
   {
-    id: 8,
+    id: 9,
     name: "Everything $5",
     deal: "Everything $5",
     discount: 0.9, // pay $10 of a $100 basket (2 items at $5)
@@ -109,14 +109,14 @@ const posters = [
     color: "#00197f",
   },
   {
-    id: 9,
+    id: 10,
     name: "Everything Must Go",
     deal: "90% OFF",
     discount: 0.9,
     basket: 100,
     items: 1,
     traffic: 25,
-    duration: 28,
+    duration: 15,
     asset: "assets/SALE_9.png",
     color: "#f45cff",
   },
@@ -199,6 +199,8 @@ let balanceEl,
   balanceEventCooldown = 0,
   balanceMessageTime = 0;
 let minuteReport = [],
+  balanceHistory = [],
+  balanceSampleTime = 0,
   dealPurchases = {},
   dealSavings = {},
   dealItems = {};
@@ -254,7 +256,7 @@ function buildInterface() {
   crowdEl = app.querySelector(".crowd");
   itemsEl = app.querySelector(".items-bought");
   savedTotalEl = app.querySelector(".saved-total");
-  visitorsEl = app.querySelector(".visitor-count");
+  visitorsEl = app.querySelectorAll(".visitor-count, .top-visitor-count");
   savingsEl = app.querySelector(".savings-count");
   progressEl = app.querySelector(".progress-fill");
   savingsProgressEl = app.querySelector(".savings-fill");
@@ -356,6 +358,8 @@ function startGame() {
   spawnRemainder = 0;
   postersRemoved = 0;
   minuteReport = [];
+  balanceHistory = [{ second: 0, score: balanceScore }];
+  balanceSampleTime = 0;
   dealPurchases = Object.fromEntries(posters.map((p) => [p.id, 0]));
   dealSavings = Object.fromEntries(posters.map((p) => [p.id, 0]));
   dealItems = Object.fromEntries(posters.map((p) => [p.id, 0]));
@@ -377,13 +381,20 @@ function finishGame() {
   if (gameState !== "playing") return;
   gameState = "finished";
   finishButton.disabled = true;
-  const reportMinute = Math.min(5, Math.ceil((shiftLength - timeLeft) / 60));
+  const elapsedShift = shiftLength - timeLeft;
+  const lastBalanceSample = balanceHistory[balanceHistory.length - 1];
+  if (!lastBalanceSample || lastBalanceSample.second < elapsedShift) {
+    balanceHistory.push({ second: elapsedShift, score: balanceScore });
+  } else {
+    lastBalanceSample.score = balanceScore;
+  }
+  const reportMinute = Math.min(5, Math.ceil(elapsedShift / 60));
   minuteReportAt(reportMinute, true);
   overlay.hidden = false;
   const won = visitors >= visitorGoal && shopperSavings >= savingsGoal;
   const d = overlay.firstElementChild;
   d.classList.add("report-dialog");
-  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${won ? "The shoppers won. The mall had a day." : "The mall has closed."}</h2><p>${Math.floor(visitors)} shoppers attracted · ${itemsBought.toLocaleString("en-US")} items bought · ${money(shopperSavings)} saved · ${postersRemoved} ads reset by security</p>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak || 0} items · ${money(dealSavings.weak || 0)} saved</span>${posters
+  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${won ? "The shoppers won. The mall had a day." : "The mall has closed."}</h2>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Visitors<b>${Math.floor(visitors).toLocaleString("en-US")}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p>${postersRemoved} ads reset by security.</p><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak || 0} items · ${money(dealSavings.weak || 0)} saved</span>${posters
     .filter((p) => p.available !== false)
     .map(
       (p) =>
@@ -418,6 +429,11 @@ function updateGame() {
   spawnVisitors(elapsed);
   updateSecurity(elapsed);
   updateCrowdBalance(elapsed);
+  balanceSampleTime += elapsed;
+  if (balanceSampleTime >= 0.5) {
+    balanceHistory.push({ second: shiftLength - timeLeft, score: balanceScore });
+    balanceSampleTime %= 0.5;
+  }
   if (timeLeft <= 0) {
     timeLeft = 0;
     minuteReportAt(5);
@@ -430,7 +446,9 @@ function updateStats() {
   crowdEl.textContent = shoppers.length;
   itemsEl.textContent = itemsBought.toLocaleString("en-US");
   savedTotalEl.textContent = money(shopperSavings);
-  visitorsEl.textContent = `${Math.floor(visitors)} / ${visitorGoal}`;
+  visitorsEl.forEach((el) => {
+    el.textContent = `${Math.floor(visitors)} / ${visitorGoal}`;
+  });
   savingsEl.textContent = `${money(shopperSavings)} / ${money(savingsGoal)}`;
   progressEl.style.width = `${Math.min(100, (visitors / visitorGoal) * 100)}%`;
   savingsProgressEl.style.width = `${Math.min(100, (shopperSavings / savingsGoal) * 100)}%`;
@@ -442,8 +460,8 @@ function updateStats() {
         : "BALANCED";
   balanceLabelEl.textContent = state;
   balanceEl.dataset.state = state.toLowerCase().replaceAll(" ", "-");
-  balanceFillEl.style.width = `${balanceScore}%`;
-  balanceMarkerEl.style.left = `${balanceScore}%`;
+  balanceFillEl.style.height = `${balanceScore}%`;
+  balanceMarkerEl.style.bottom = `${balanceScore}%`;
 }
 
 const HOT_TRAFFIC = 20; // deals at or above this count as "great deals" that can cause chaos
@@ -978,6 +996,21 @@ function buildReportChart() {
       `<text x="${L + (m / 5) * plotW}" y="${H - 13}" text-anchor="middle" font-size="12">${m}m</text>`,
   ).join("");
   return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Shopper arrivals and departures each minute, with total savings over time"><text x="${L}" y="17" font-size="13" font-weight="bold">SHOPPER ACTIVITY &amp; SAVINGS</text><line x1="${L}" y1="${T + plotH}" x2="${W - R}" y2="${T + plotH}" stroke="#555"/>${[0, 0.5, 1].map((v) => `<line x1="${L}" y1="${T + plotH - v * plotH}" x2="${W - R}" y2="${T + plotH - v * plotH}" stroke="#ddd"/>`).join("")}${bars}<polyline points="${pts}" fill="none" stroke="#36a981" stroke-width="4" stroke-linejoin="round"/>${rows.map((r) => `<circle cx="${L + (r.minute / 5) * plotW}" cy="${T + plotH - (r.savings / maxSavings) * plotH}" r="4" fill="#36a981"><title>Minute ${r.minute}: ${money(r.savings)} saved</title></circle>`).join("")}${labels}<text x="${W - R - 230}" y="17" fill="#c64cff" font-size="12">■ arrivals</text><text x="${W - R - 160}" y="17" fill="#168b99" font-size="12">■ departures</text><text x="${W - R - 70}" y="17" fill="#208663" font-size="12">━ saved</text></svg>`;
+}
+function buildReportChart() {
+  const rows = balanceHistory.slice().sort((a, b) => a.second - b.second);
+  if (!rows.length) return "";
+  const W = 820, H = 260, L = 64, R = 24, T = 26, B = 22;
+  const plotW = W - L - R, plotH = H - T - B;
+  const runtime = Math.max(1, rows[rows.length - 1].second);
+  const x = (second) => L + (second / runtime) * plotW;
+  const y = (score) => T + plotH - (score / 100) * plotH;
+  const points = rows.map((r) => `${x(r.second)},${y(r.score)}`).join(" ");
+  const horizontal = [0, 30, 75, 100].map((score) =>
+    `<line x1="${L}" y1="${y(score)}" x2="${W - R}" y2="${y(score)}" stroke="#ddd"/><text x="${L - 8}" y="${y(score) + 4}" text-anchor="end" font-size="11">${score}</text>`,
+  ).join("");
+  const quietY = y(30), balancedY = y(75);
+  return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Crowd balance score across the game runtime"><text x="${L}" y="17" font-size="13" font-weight="bold">CROWD BALANCE THROUGHOUT THE SHIFT</text><rect x="${L}" y="${T}" width="${plotW}" height="${quietY - T}" fill="#ff0000" fill-opacity=".16"/><rect x="${L}" y="${quietY}" width="${plotW}" height="${balancedY - quietY}" fill="#00a000" fill-opacity=".16"/><rect x="${L}" y="${balancedY}" width="${plotW}" height="${T + plotH - balancedY}" fill="#add8e6" fill-opacity=".34"/>${horizontal}<polyline points="${points}" fill="none" stroke="#5040b5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><text x="${W - R - 54}" y="${T + 14}" fill="#a43a3a" font-size="10">CHAOS</text><text x="${W - R - 78}" y="${quietY + 14}" fill="#46753b" font-size="10">BALANCED</text><text x="${W - R - 72}" y="${T + plotH - 7}" fill="#34709b" font-size="10">TOO QUIET</text><text x="14" y="${T + plotH / 2}" transform="rotate(-90 14 ${T + plotH / 2})" text-anchor="middle" font-size="11">BALANCE SCORE</text></svg>`;
 }
 function mapWidth() {
   const availableWidth = mapHost.clientWidth || 800;
