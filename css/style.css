@@ -370,6 +370,12 @@ body {
     text-align: center;
 }
 
+.incident-banner[data-state="progress"] {
+    background: #e2f7e6;
+    border-color: #2f9e4f;
+    color: #0f3d1d;
+}
+
 .incident-banner[data-state="chaos"] {
     background: #ffe0e1;
     border-color: #df303c;

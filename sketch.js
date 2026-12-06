@@ -196,7 +196,10 @@ const winSound = new Audio("assets/win.mp3");
 const loseSound = new Audio("assets/lose.mp3");
 const CHAOS_LIMIT = 3; // more chaos outbreaks than this downgrades a win from perfect to ok
 let chaosCount = 0,
+  chaosTime = 0,
   inChaos = false;
+const CHAOS_OUTBREAK_SECONDS = 20;
+const milestonesHit = new Set();
 function playSfx(sound) {
   sound.currentTime = 0;
   sound.play().catch(() => {});
@@ -375,6 +378,8 @@ function startGame() {
   balanceScore = 0;
   balanceEventCooldown = 7;
   chaosCount = 0;
+  chaosTime = 0;
+  milestonesHit.clear();
   inChaos = false;
   alarmSound.pause();
   balanceMessageTime = 0;
@@ -415,7 +420,7 @@ function finishGame() {
     )
     .join(
       "",
-    )}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? `You met both goals. Chaos outbreaks: ${chaosCount} (keep it to ${CHAOS_LIMIT} or fewer for a perfect score).` : "Goal: 1000 shoppers and $100,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
+    )}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? `You met both goals. Chaos outbreaks: ${chaosCount}${perfect ? "." : ` (keep it to ${CHAOS_LIMIT} or fewer for a perfect score).`}` : "Goal: 1000 shoppers and $100,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
   d.querySelector("button").onclick = () => {
     d.classList.remove("report-dialog");
     showStartScreen();
@@ -439,6 +444,7 @@ function updateGame() {
   spawnVisitors(elapsed);
   updateSecurity(elapsed);
   updateCrowdBalance(elapsed);
+  checkMilestones();
   balanceSampleTime += elapsed;
   if (balanceSampleTime >= 0.5) {
     balanceHistory.push({ second: shiftLength - timeLeft, score: balanceScore });
@@ -508,7 +514,15 @@ function updateCrowdBalance(dt) {
   if (balanceScore >= CHAOS_FROM && !inChaos) {
     inChaos = true;
     chaosCount++;
+    chaosTime = 0;
   } else if (balanceScore < CHAOS_FROM - 10) inChaos = false;
+
+  // Every extra 20 seconds spent in one continuous outbreak counts as another outbreak.
+  if (inChaos) {
+    const before = Math.floor(chaosTime / CHAOS_OUTBREAK_SECONDS);
+    chaosTime += dt;
+    if (Math.floor(chaosTime / CHAOS_OUTBREAK_SECONDS) > before) chaosCount++;
+  }
 
   if (balanceScore >= CHAOS_FROM && musicOn) {
     if (alarmSound.paused) playSfx(alarmSound);
@@ -533,6 +547,24 @@ function updateCrowdBalance(dt) {
   }
 
   if (balanceMessageTime <= 0) incidentEl.hidden = true;
+}
+
+function checkMilestones() {
+  const goals = [
+    { key: "visitors", name: "shopper", value: visitors, goal: visitorGoal },
+    { key: "savings", name: "savings", value: shopperSavings, goal: savingsGoal },
+  ];
+  const messages = {
+    100: (name) => `Goal reached! The ${name} goal is complete.`,
+    85: (name) => `Almost there! The ${name} goal is 85% done.`,
+    50: (name) => `Halfway there! The ${name} goal is 50% done.`,
+  };
+  for (const g of goals) {
+    const pct = [100, 85, 50].find((p) => g.value >= (g.goal * p) / 100);
+    if (!pct || milestonesHit.has(`${g.key}${pct}`)) continue;
+    for (const p of [100, 85, 50]) if (p <= pct) milestonesHit.add(`${g.key}${p}`);
+    showBalanceMessage(messages[pct](g.name), "progress");
+  }
 }
 
 function showBalanceMessage(message, type) {
