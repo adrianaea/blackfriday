@@ -254,10 +254,8 @@ function buildInterface() {
   sidebar = app.querySelector(".sidebar");
   overlay = app.querySelector(".overlay");
   timerEl = app.querySelector(".timer");
-  crowdEl = app.querySelector(".crowd");
   itemsEl = app.querySelector(".items-bought");
-  savedTotalEl = app.querySelector(".saved-total");
-  visitorsEl = app.querySelectorAll(".visitor-count, .top-visitor-count");
+  visitorsEl = app.querySelectorAll(".visitor-count");
   savingsEl = app.querySelector(".savings-count");
   progressEl = app.querySelector(".progress-fill");
   savingsProgressEl = app.querySelector(".savings-fill");
@@ -446,9 +444,7 @@ function updateGame() {
 }
 function updateStats() {
   timerEl.textContent = `${Math.floor(timeLeft / 60)}:${String(Math.ceil(timeLeft % 60)).padStart(2, "0")}`;
-  crowdEl.textContent = shoppers.length;
   itemsEl.textContent = itemsBought.toLocaleString("en-US");
-  savedTotalEl.textContent = money(shopperSavings);
   visitorsEl.forEach((el) => {
     el.textContent = `${Math.floor(visitors)} / ${visitorGoal}`;
   });
@@ -730,6 +726,20 @@ function updateShoppers(dt) {
     const target = s.path[s.pathIndex];
     if (!target) {
       if (s.state === "toStore") {
+        // Only count a store visit once the shopper is actually at the doorway.
+        if (
+          Math.hypot(s.door.x - s.x, ((s.door.y - s.y) * height) / width) >
+          0.015
+        ) {
+          s.retries = (s.retries || 0) + 1;
+          if (s.retries <= 4) {
+            s.path = routeBetween({ x: s.x, y: s.y }, s.door);
+            s.pathIndex = 0;
+            continue;
+          }
+        }
+        s.x = s.door.x;
+        s.y = s.door.y;
         s.state = "browsing";
         const p = posters.find((item) => item.id === s.dealId);
         if (p) {
@@ -1009,7 +1019,7 @@ function buildReportChart() {
   const x = (second) => L + (second / runtime) * plotW;
   const y = (score) => T + plotH - (score / 100) * plotH;
   const points = rows.map((r) => `${x(r.second)},${y(r.score)}`).join(" ");
-  const horizontal = [0, 30, 75, 100].map((score) =>
+  const horizontal = [].map((score) =>
     `<line x1="${L}" y1="${y(score)}" x2="${W - R}" y2="${y(score)}" stroke="#ddd"/><text x="${L - 8}" y="${y(score) + 4}" text-anchor="end" font-size="11">${score}</text>`,
   ).join("");
   const quietY = y(30), balancedY = y(75);
