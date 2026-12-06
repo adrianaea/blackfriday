@@ -163,8 +163,8 @@ const stores = storeAreas.map((area, i) => ({
   remaining: 0,
 }));
 const shiftLength = 300;
-const visitorGoal = 5000,
-  savingsGoal = 50000;
+const visitorGoal = 1000,
+  savingsGoal = 100000;
 let gameState = "start",
   timeLeft = shiftLength,
   visitors = 0,
@@ -203,7 +203,8 @@ let minuteReport = [],
   balanceSampleTime = 0,
   dealPurchases = {},
   dealSavings = {},
-  dealItems = {};
+  dealItems = {},
+  posterUses = {};
 let timerEl,
   crowdEl,
   itemsEl,
@@ -322,6 +323,7 @@ function applyPoster(index, id) {
   if (!p) return;
   stores[index].poster = id;
   stores[index].remaining = p.duration;
+  posterUses[id] = (posterUses[id] || 0) + 1;
   updateStats();
 }
 function showStartScreen() {
@@ -363,6 +365,7 @@ function startGame() {
   dealPurchases = Object.fromEntries(posters.map((p) => [p.id, 0]));
   dealSavings = Object.fromEntries(posters.map((p) => [p.id, 0]));
   dealItems = Object.fromEntries(posters.map((p) => [p.id, 0]));
+  posterUses = Object.fromEntries(posters.map((p) => [p.id, 0]));
   securityMessageTime = 0;
   balanceScore = 0;
   balanceEventCooldown = 7;
@@ -398,11 +401,11 @@ function finishGame() {
     .filter((p) => p.available !== false)
     .map(
       (p) =>
-        `<span>${p.name}: ${dealItems[p.id] || 0} items · ${money(dealSavings[p.id] || 0)} saved</span>`,
+        `<span>${posterUses[p.id] || 0} [${p.name}: ${dealItems[p.id] || 0} items · ${money(dealSavings[p.id] || 0)} saved]</span>`,
     )
     .join(
       "",
-    )}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? "You met both goals." : "Goal: 500 shoppers and $50,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
+    )}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? "You met both goals." : "Goal: 1000 shoppers and $100,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
   d.querySelector("button").onclick = () => {
     d.classList.remove("report-dialog");
     showStartScreen();
