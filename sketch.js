@@ -155,13 +155,35 @@ const storeAreas = [
   [0.591, 0.811, 0.202, 0.13],
   [0.802, 0.811, 0.112, 0.13],
 ];
+const storeNames = [
+  "Gadget Galaxy",
+  "Book Nook",
+  "Home Stretch",
+  "Pet Parade",
+  "Bling Thing",
+  "Sole Mates",
+  "Toy Town",
+  "Beauty Bazaar",
+  "Game Haven",
+  "Sweet Street",
+  "Kitchen Kingdom",
+  "Bargain Barn",
+  "Fashion Flash",
+  "Sport Spot",
+  "Music Magic",
+  "Fresh Finds",
+  "The Deal Den",
+];
 const stores = storeAreas.map((area, i) => ({
-  name: `STORE ${String(i + 1).padStart(2, "0")}`,
+  name: storeNames[i],
   area,
   poster: null,
   originalPoster: null,
   remaining: 0,
 }));
+function storeLabel(index) {
+  return `${stores[index].name.toUpperCase()} · STORE ${String(index + 1).padStart(2, "0")}`;
+}
 const shiftLength = 300;
 const visitorGoal = 1000,
   savingsGoal = 100000;
@@ -527,17 +549,19 @@ function updateCrowdBalance(dt) {
   balanceEventCooldown = Math.max(0, balanceEventCooldown - dt);
   balanceMessageTime = Math.max(0, balanceMessageTime - dt);
 
-  if (balanceScore >= CHAOS_FROM && !inChaos) {
-    inChaos = true;
-    chaosCount++;
-    chaosTime = 0;
-  } else if (balanceScore < CHAOS_FROM - 10) inChaos = false;
-
-  // Every extra 20 seconds spent in one continuous outbreak counts as another outbreak.
-  if (inChaos) {
+  if (balanceScore >= CHAOS_FROM) {
+    if (!inChaos) {
+      inChaos = true;
+      chaosCount++;
+      chaosTime = 0;
+    }
     const before = Math.floor(chaosTime / CHAOS_OUTBREAK_SECONDS);
     chaosTime += dt;
-    if (Math.floor(chaosTime / CHAOS_OUTBREAK_SECONDS) > before) chaosCount++;
+    chaosCount +=
+      Math.floor(chaosTime / CHAOS_OUTBREAK_SECONDS) - before;
+  } else {
+    inChaos = false;
+    chaosTime = 0;
   }
 
   if (balanceScore >= CHAOS_FROM && musicOn) {
@@ -893,9 +917,9 @@ function updateSecurity(dt) {
     if (securityMessageTime <= 0) {
       securityStatus.textContent =
         security.state === "approach"
-          ? `SECURITY HEADING TO STORE ${String(security.targetStore + 1).padStart(2, "0")}`
+          ? `SECURITY HEADING TO ${storeLabel(security.targetStore)}`
           : security.state === "watch"
-            ? `SECURITY AT STORE ${String(security.targetStore + 1).padStart(2, "0")}`
+            ? `SECURITY AT ${storeLabel(security.targetStore)}`
             : "SECURITY PATROL";
     }
   }
@@ -909,7 +933,7 @@ function updateSecurity(dt) {
         store.remaining = 0;
         postersRemoved++;
         setSecurityMessage(
-          `ORIGINAL AD RESTORED · STORE ${String(security.targetStore + 1).padStart(2, "0")}`,
+          `ORIGINAL AD RESTORED · ${storeLabel(security.targetStore)}`,
           4,
         );
       } else setSecurityMessage("SECURITY PATROL", 2);
@@ -948,7 +972,7 @@ function updateSecurity(dt) {
       security.pathIndex = 0;
       security.state = "approach";
       setSecurityMessage(
-        `SECURITY HEADING TO STORE ${String(target.i + 1).padStart(2, "0")}`,
+        `SECURITY HEADING TO ${storeLabel(target.i)}`,
       );
     }
   }
@@ -958,7 +982,7 @@ function updateSecurity(dt) {
     security.state = "watch";
     security.wait = 2.8;
     setSecurityMessage(
-      `SECURITY AT STORE ${String(security.targetStore + 1).padStart(2, "0")} · 3`,
+      `SECURITY AT ${storeLabel(security.targetStore)} · 3`,
       3,
     );
   } else if (security.state === "retreat") {
@@ -1046,16 +1070,20 @@ function drawMap() {
     rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
     noStroke();
     fill(0, 170);
-    rect(b.x + b.w / 2 - 31, b.y + b.h / 2 - 13, 62, 26, 3);
+    const labelWidth = Math.min(b.w - 8, 150);
+    const labelHeight = 32;
+    const labelX = b.x + (b.w - labelWidth) / 2;
+    const labelY = b.y + (b.h - labelHeight) / 2;
+    rect(labelX, labelY, labelWidth, labelHeight, 3);
     fill("#fff");
     textAlign(CENTER, CENTER);
     textStyle(BOLD);
-    textSize(constrain(width * 0.018, 8, 13));
-    text(
-      `STORE ${String(i + 1).padStart(2, "0")}`,
-      b.x + b.w / 2,
-      b.y + b.h / 2,
-    );
+    textSize(7);
+    text(String(i + 1).padStart(2, "0"), b.x + b.w / 2, labelY + 8);
+    const storeName = s.name.toUpperCase();
+    textSize(10);
+    textSize(Math.min(10, ((labelWidth - 8) / textWidth(storeName)) * 10));
+    text(storeName, b.x + b.w / 2, labelY + 22);
     const art = p && posterArt.get(p.id);
     if (art && art.complete && art.naturalWidth > 0) {
       const ratio = art.naturalWidth / art.naturalHeight;
