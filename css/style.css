@@ -332,6 +332,17 @@ body {
     transition: bottom 0.3s ease;
 }
 
+.chaos-counter {
+    margin-top: 2px;
+    font-weight: 800;
+    line-height: 1.4;
+}
+
+.chaos-counter b {
+    display: block;
+    color: #ff8585;
+}
+
 .balance-meter {
     position: absolute;
     z-index: 2;

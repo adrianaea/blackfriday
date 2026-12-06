@@ -199,6 +199,8 @@ let chaosCount = 0,
   chaosTime = 0,
   inChaos = false;
 const CHAOS_OUTBREAK_SECONDS = 20;
+const CHAOS_SHUTDOWN = 5; // this many outbreaks shuts the mall down and ends the shift
+let mallShutdown = false;
 const milestonesHit = new Set();
 function playSfx(sound) {
   sound.currentTime = 0;
@@ -207,6 +209,7 @@ function playSfx(sound) {
 let balanceEl,
   balanceFillEl,
   balanceMarkerEl,
+  chaosCountEl,
   balanceLabelEl,
   incidentEl,
   balanceScore = 0,
@@ -270,6 +273,7 @@ function buildInterface() {
   balanceEl = app.querySelector(".balance-meter");
   balanceFillEl = app.querySelector(".balance-fill");
   balanceMarkerEl = app.querySelector(".balance-marker");
+  chaosCountEl = app.querySelector(".chaos-count");
   balanceLabelEl = app.querySelector(".balance-state");
   incidentEl = app.querySelector(".incident-banner");
   securityStatus = app.querySelector(".security-status");
@@ -343,7 +347,7 @@ function showStartScreen() {
   gameState = "start";
   overlay.hidden = false;
   const d = overlay.firstElementChild;
-  d.innerHTML = `<div class="eyebrow">BLACK FRIDAY · AD HIJACKER</div><h2 id="dialog-title">Too Good To Be True?</h2><p>You're an ordinary shopper who has had enough of disappointing sales. Take over the mall's ads and give shoppers the deals they deserve.</p><ul><li>Most stores have no deal, and two or three have a weak 2% sale. Replace an ad by dragging a deal poster onto a storefront; the poster artwork follows your cursor.</li><li>Stores without hijacked ads still get occasional customers buying small items. Strong promotions attract much bigger crowds.</li><li>Keep an eye on the amount shoppers save and the number of items they buy. Buy-one-get-one deals add two items; Buy 6, Get 1 adds seven.</li><li>Security moves faster than shoppers. It targets your strongest hijacked deal, warns you at the store, then restores that store's original ad. You can hijack it again.</li><li>Bring in <b>${visitorGoal} shoppers</b> and help them save <b>${money(savingsGoal)}</b> before the five-minute Black Friday rush ends. Keep the crowd under control: more than ${CHAOS_LIMIT} chaos outbreaks turns a perfect win into an OK one.</li></ul><p><b>Controls:</b> Drag a deal poster onto a store. Help shoppers take home more for less.</p><button class="start-button">START THE HIJACK</button>`;
+  d.innerHTML = `<div class="eyebrow">BLACK FRIDAY · AD HIJACKER</div><h2 id="dialog-title">Too Good To Be True?</h2><p>You're an ordinary shopper who has had enough of disappointing sales. Take over the mall's ads and give shoppers the deals they deserve.</p><ul><li>Most stores have no deal, and two or three have a weak 2% sale. Replace an ad by dragging a deal poster onto a storefront; the poster artwork follows your cursor.</li><li>Stores without hijacked ads still get occasional customers buying small items. Strong promotions attract much bigger crowds.</li><li>Keep an eye on the amount shoppers save and the number of items they buy. Buy-one-get-one deals add two items; Buy 6, Get 1 adds seven.</li><li>Security moves faster than shoppers. It targets your strongest hijacked deal, warns you at the store, then restores that store's original ad. You can hijack it again.</li><li>Bring in <b>${visitorGoal} shoppers</b> and help them save <b>${money(savingsGoal)}</b> before the five-minute Black Friday rush ends. Keep the crowd under control: more than ${CHAOS_LIMIT} chaos outbreaks turns a perfect win into an OK one, and ${CHAOS_SHUTDOWN} outbreaks shuts the mall down.</li></ul><p><b>Controls:</b> Drag a deal poster onto a store. Help shoppers take home more for less.</p><button class="start-button">START THE HIJACK</button>`;
   d.querySelector("button").onclick = startGame;
 }
 function startGame() {
@@ -379,6 +383,7 @@ function startGame() {
   balanceEventCooldown = 7;
   chaosCount = 0;
   chaosTime = 0;
+  mallShutdown = false;
   milestonesHit.clear();
   inChaos = false;
   alarmSound.pause();
@@ -407,12 +412,13 @@ function finishGame() {
     lastBalanceSample.score = balanceScore;
   }
   overlay.hidden = false;
-  const won = visitors >= visitorGoal && shopperSavings >= savingsGoal;
+  const won =
+    !mallShutdown && visitors >= visitorGoal && shopperSavings >= savingsGoal;
   const perfect = won && chaosCount <= CHAOS_LIMIT;
   if (musicOn) playSfx(won ? winSound : loseSound);
   const d = overlay.firstElementChild;
   d.classList.add("report-dialog");
-  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${perfect ? "PERFECT! The shoppers won. The mall had a day." : won ? "OK. The shoppers won, but the mall got out of hand." : "The mall has closed."}</h2>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Visitors<b>${Math.floor(visitors).toLocaleString("en-US")}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p>${postersRemoved} ads reset by security.</p><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak} items · ${money(dealSavings.weak)} saved</span>${posters
+  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${perfect ? "PERFECT! The shoppers won. The mall had a day." : won ? "OK. The shoppers won, but the mall got out of hand." : mallShutdown ? "The mall was shut down!" : "The mall has closed."}</h2>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Visitors<b>${Math.floor(visitors).toLocaleString("en-US")}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p>${postersRemoved} ads reset by security.</p><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak} items · ${money(dealSavings.weak)} saved</span>${posters
     .filter((p) => p.available !== false)
     .map(
       (p) =>
@@ -420,7 +426,7 @@ function finishGame() {
     )
     .join(
       "",
-    )}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? `You met both goals. Chaos outbreaks: ${chaosCount}${perfect ? "." : ` (keep it to ${CHAOS_LIMIT} or fewer for a perfect score).`}` : "Goal: 1000 shoppers and $100,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
+    )}</div><p>These deals saved shoppers ${money(shopperSavings)} off sticker prices, but they still spent ${money(grossRevenue)}. How many extra items felt worth it because they were on sale?</p><p>${won ? `You met both goals. Chaos outbreaks: ${chaosCount}${perfect ? "." : ` (keep it to ${CHAOS_LIMIT} or fewer for a perfect score).`}` : mallShutdown ? `Chaos broke out ${chaosCount} times and the mall was shut down. Keep the crowd under control: ${CHAOS_SHUTDOWN} outbreaks ends the shift.` : "Goal: 1000 shoppers and $100,000 saved. Keep improving the deals and help more shoppers take items home."}</p><button class="start-button">PLAY AGAIN</button>`;
   d.querySelector("button").onclick = () => {
     d.classList.remove("report-dialog");
     showStartScreen();
@@ -444,6 +450,12 @@ function updateGame() {
   spawnVisitors(elapsed);
   updateSecurity(elapsed);
   updateCrowdBalance(elapsed);
+  if (chaosCount >= CHAOS_SHUTDOWN) {
+    mallShutdown = true;
+    updateStats();
+    finishGame();
+    return;
+  }
   checkMilestones();
   balanceSampleTime += elapsed;
   if (balanceSampleTime >= 0.5) {
@@ -475,6 +487,7 @@ function updateStats() {
   balanceEl.dataset.state = state.toLowerCase().replaceAll(" ", "-");
   balanceFillEl.style.height = `${balanceScore}%`;
   balanceMarkerEl.style.bottom = `${balanceScore}%`;
+  chaosCountEl.textContent = `${chaosCount} / ${CHAOS_SHUTDOWN}`;
 }
 
 const HOT_TRAFFIC = 20; // deals at or above this count as "great deals" that can cause chaos

@@ -9,7 +9,7 @@ A culture-jamming browser game about Black Friday. You are an ordinary shopper w
 - Security targets your strongest hijacked deal and restores the store's original ad, but you can hijack it again.
 - Goal: bring in **1,000 shoppers** and help them save **$100,000** before the five-minute shift ends.
 - The top bar shows your progress toward both goals, the items bought, and the time left. Use the **SOUND** button in the sidebar to mute the audio.
-- Keep the crowd balanced: more than 3 chaos outbreaks turns a perfect win into an OK one.
+- Keep the crowd balanced: more than 3 chaos outbreaks turns a perfect win into an OK one, and 5 outbreaks shuts the mall down and ends the game.
 
 ## Running
 
