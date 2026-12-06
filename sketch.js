@@ -114,7 +114,7 @@ const posters = [
     deal: "90% OFF",
     discount: 0.9,
     basket: 100,
-    items: 1,
+    items: 5,
     traffic: 25,
     duration: 15,
     asset: "assets/SALE_9.png",
@@ -336,7 +336,7 @@ function applyPoster(index, id) {
   if (!p) return;
   stores[index].poster = id;
   stores[index].remaining = p.duration;
-  posterUses[id] = (posterUses[id] || 0) + 1;
+  posterUses[id]++;
   updateStats();
 }
 function showStartScreen() {
@@ -412,11 +412,11 @@ function finishGame() {
   if (musicOn) playSfx(won ? winSound : loseSound);
   const d = overlay.firstElementChild;
   d.classList.add("report-dialog");
-  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${perfect ? "PERFECT! The shoppers won. The mall had a day." : won ? "OK. The shoppers won, but the mall got out of hand." : "The mall has closed."}</h2>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Visitors<b>${Math.floor(visitors).toLocaleString("en-US")}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p>${postersRemoved} ads reset by security.</p><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak || 0} items · ${money(dealSavings.weak || 0)} saved</span>${posters
+  d.innerHTML = `<div class="eyebrow">SHIFT COMPLETE · SHOPPER REPORT</div><h2>${perfect ? "PERFECT! The shoppers won. The mall had a day." : won ? "OK. The shoppers won, but the mall got out of hand." : "The mall has closed."}</h2>${buildReportChart()}<div class="report-grid"><div class="report-card">Shopper savings<b>${money(shopperSavings)}</b></div><div class="report-card">Visitors<b>${Math.floor(visitors).toLocaleString("en-US")}</b></div><div class="report-card">Items bought<b>${itemsBought.toLocaleString("en-US")}</b></div><div class="report-card">Shoppers spent<b>${money(grossRevenue)}</b></div></div><p>${postersRemoved} ads reset by security.</p><p><b>Items by offer:</b></p><div class="spend-rows"><span>No-sale small items: ${regularPurchases} bought</span><span>Original 2% ads: ${dealItems.weak} items · ${money(dealSavings.weak)} saved</span>${posters
     .filter((p) => p.available !== false)
     .map(
       (p) =>
-        `<span>${posterUses[p.id] || 0} [${p.name}: ${dealItems[p.id] || 0} items · ${money(dealSavings[p.id] || 0)} saved]</span>`,
+        `<span>${posterUses[p.id]} [${p.name}: ${dealItems[p.id]} items · ${money(dealSavings[p.id])} saved]</span>`,
     )
     .join(
       "",
@@ -429,7 +429,7 @@ function finishGame() {
 function updateGame() {
   if (gameState !== "playing") return;
   const now = performance.now();
-  let elapsed = Math.min((now - lastTick) / 1000, timeLeft);
+  const elapsed = Math.min((now - lastTick) / 1000, timeLeft);
   lastTick = now;
   timeLeft -= elapsed;
   for (const s of stores)
@@ -584,7 +584,6 @@ const exits = [
 ];
 function spawnVisitors(dt) {
   const options = stores.map((s, i) => ({
-    s,
     i,
     p: posters.find((p) => p.id === s.poster),
   }));
@@ -608,8 +607,6 @@ function spawnVisitors(dt) {
     shoppers.push({
       x: start.x,
       y: start.y,
-      exit: ex,
-      store: choice.i,
       door,
       path,
       pathIndex: 0,
@@ -762,7 +759,6 @@ function updateShoppers(dt) {
               Math.hypot(s.x - a.x, ((s.y - a.y) * height) / width) -
               Math.hypot(s.x - b.x, ((s.y - b.y) * height) / width),
           )[0];
-        s.exit = ex;
         s.path = routeBetween({ x: s.x, y: s.y }, ex);
         s.pathIndex = 0;
         s.state = "leaving";
