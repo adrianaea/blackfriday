@@ -52,7 +52,8 @@ All images were created by me in Affinity, without generative AI:
 - `assets/alarm.mp3` - sound from https://pixabay.com/sound-effects/film-special-effects-philippines-eas-alarm-philippines-427006/. 
 - `assets/win.mp3` - sound from https://pixabay.com/sound-effects/film-special-effects-success-fanfare-trumpets-6185/. 
 - `assets/lose.mp3` - sound from https://pixabay.com/sound-effects/film-special-effects-wrong-answer-21-199825/. 
-
+<!--
 ### Libraries
 
 - [p5.js](https://p5js.org/) and p5.sound (`js/p5.js`, `js/addons/p5.sound.min.js`)
+-->
